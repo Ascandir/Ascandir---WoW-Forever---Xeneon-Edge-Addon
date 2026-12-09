@@ -1,5 +1,5 @@
 tests/out/
+build/
 node_modules/
-companion/daten/
-companion/config.json
 __pycache__/
+*.icuewidget.tmp

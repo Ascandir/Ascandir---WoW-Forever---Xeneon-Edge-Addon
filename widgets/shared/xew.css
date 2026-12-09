@@ -1,0 +1,121 @@
+/* Ascandir – WoW Forever – Xeneon Edge: gemeinsamer Ingame-Stil aller Widgets */
+:root {
+  --gold: #ffd100;
+  --gold-dim: #e8c25a;
+  --label: #ffd24a;
+  --border-inner: #8a6d2f;
+  --dim: #a09684;
+  --font-title: "Friz Quadrata TT", "Friz Quadrata", Georgia, "Palatino Linotype", "Book Antiqua", serif;
+  --font-body: "Arial Narrow", Arial, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #070605; color: #f2f2f2;
+  font-family: var(--font-body);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+#app { position: absolute; inset: 0.3rem 0.3rem 1.6rem 0.3rem; display: flex; flex-direction: column; }
+#statusBar {
+  position: absolute; left: 0.6rem; right: 0.6rem; bottom: 0.15rem; height: 1.3rem;
+  display: flex; gap: 1rem; align-items: center; font-size: 0.75rem; white-space: nowrap; overflow: hidden;
+}
+.st.ok { color: #40ff40; } .st.warn { color: #ffb030; } .st.bad { color: #ff4a3a; }
+
+/* Fensterrahmen wie im Spiel */
+.frame {
+  position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #171310 0%, #0c0a08 100%);
+  border: 0.16rem solid #2a2214; border-radius: 0.4rem;
+  box-shadow: inset 0 0 0 0.08rem var(--border-inner), inset 0 0 0 0.2rem #120e08, inset 0 0 1.2rem rgba(0,0,0,.8), 0 0 0 0.06rem #000;
+  overflow: hidden;
+}
+.titlebar {
+  flex: 0 0 auto; text-align: center; padding: 0.3rem 0.8rem 0.25rem;
+  font-family: var(--font-body); font-size: 1rem; color: #fff; text-shadow: 0 0.08rem 0.1rem #000;
+  background: linear-gradient(180deg, #3a2a14, #1c140a);
+  border-bottom: 0.1rem solid #6b5428;
+  display: flex; align-items: center; justify-content: center; gap: 0.6rem;
+  position: relative; min-height: 2rem;
+}
+.titlebar .right { margin-left: auto; display: flex; gap: 0.25rem; }
+.titlebar .left { margin-right: auto; display: flex; gap: 0.25rem; }
+.titlebar .ttl { position: absolute; left: 0; right: 0; pointer-events: none; }
+.body { flex: 1 1 auto; min-height: 0; position: relative; padding: 0.45rem 0.55rem; display: flex; flex-direction: column; gap: 0.35rem; }
+
+.wow-btn {
+  font-family: var(--font-body); font-weight: bold; font-size: 0.75rem; color: var(--gold);
+  background: linear-gradient(180deg, #8c1a0e 0%, #5a0d06 55%, #3d0803 100%);
+  border: 0.08rem solid #c8a04a; border-radius: 0.25rem; padding: 0.2rem 0.55rem;
+  text-shadow: 0 0.06rem 0.06rem #000; box-shadow: inset 0 0.08rem 0 rgba(255,180,120,.35), 0 0.08rem 0.2rem rgba(0,0,0,.6);
+  cursor: pointer; white-space: nowrap;
+}
+.wow-btn.active { color: #fff; background: linear-gradient(180deg, #b8321e 0%, #7a160a 100%); }
+.wow-btn:active { transform: translateY(0.06rem); }
+
+.gold-txt { color: var(--gold); } .green-txt { color: #1eff00; } .red-txt { color: #ff3030; } .dim { color: var(--dim); }
+.big { font-size: 1.3rem; font-family: var(--font-title); }
+
+.icon { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0.12rem; }
+.icon.placeholder {
+  display: flex; align-items: center; justify-content: center; font-family: var(--font-title); font-size: 0.85rem;
+  color: rgba(255,230,170,.75); background: radial-gradient(circle at 35% 30%, #4b3b22, #1a140c 75%); box-shadow: inset 0 0 0.4rem #000;
+}
+
+.wow-tooltip {
+  position: fixed; z-index: 50; max-width: 22rem; padding: 0.45rem 0.65rem;
+  background: rgba(6, 6, 16, 0.95); border: 0.1rem solid #9a9a9a; border-radius: 0.35rem;
+  box-shadow: 0 0 0 0.06rem #000, 0 0.3rem 1rem rgba(0,0,0,.7); font-size: 0.85rem; line-height: 1.35; pointer-events: none;
+}
+.wow-tooltip[hidden] { display: none; }
+.tt-title { font-size: 0.98rem; font-weight: bold; }
+.tt-row { display: flex; justify-content: space-between; gap: 1.2rem; }
+.tt-gold { color: var(--gold); }
+
+.money { display: inline-flex; gap: 0.4rem; font-weight: bold; color: #fff; }
+.coin::after { content: ""; display: inline-block; width: 0.68rem; height: 0.68rem; margin-left: 0.16rem; border-radius: 50%; vertical-align: -0.05rem; box-shadow: inset -0.08rem -0.08rem 0.12rem rgba(0,0,0,.5); }
+.coin.gold::after { background: radial-gradient(circle at 35% 35%, #fff2a0, #d4a017 60%, #7a5a00); }
+.coin.silver::after { background: radial-gradient(circle at 35% 35%, #ffffff, #b8b8c0 60%, #5a5a60); }
+.coin.copper::after { background: radial-gradient(circle at 35% 35%, #ffc89a, #b8642a 60%, #5a2a0a); }
+
+/* Gegenstandsplatz mit Gegenstandsstufe in Qualitätsfarbe (wie im Charakterfenster) */
+.slot {
+  position: relative; width: var(--slot, 3rem); height: var(--slot, 3rem); flex: 0 0 auto; padding: 0.1rem;
+  background: linear-gradient(135deg, #2c2a27, #0b0a09); border: 0.1rem solid #5a554d; border-radius: 0.2rem;
+  box-shadow: inset 0 0 0.35rem #000, 0 0 0.15rem #000;
+}
+.slot.filled { border-color: color-mix(in srgb, var(--q) 80%, #000); }
+.slot.q0.filled, .slot.q1.filled { border-color: #8a857c; }
+.slot .ilvl, .slot .count {
+  position: absolute; font-size: 0.72rem; font-weight: bold; line-height: 1;
+  text-shadow: 0 0 0.12rem #000, 0 0 0.12rem #000, 0 0 0.12rem #000, 0 0 0.12rem #000;
+}
+.slot .ilvl { left: 0.18rem; bottom: 0.14rem; color: var(--q, #fff); }
+.slot .count { right: 0.18rem; bottom: 0.12rem; color: #fff; }
+.slot .empty-lbl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.55rem; color: #6d675e; text-align: center; line-height: 1; padding: 0.1rem; }
+.slot.broken::after, .slot.damaged::after { content: ""; position: absolute; inset: 0.1rem; border-radius: 0.12rem; }
+.slot.damaged::after { background: rgba(255,200,0,.25); } .slot.broken::after { background: rgba(255,0,0,.4); }
+
+/* Abschnittsköpfe wie "General" / "Primary Attributes" */
+.sec-head {
+  margin: 0.35rem 0.1rem 0.2rem; padding: 0.25rem 0.5rem; text-align: center;
+  font-family: var(--font-body); font-size: 0.9rem; color: #fff; text-shadow: 0 0.06rem 0.08rem #000;
+  background: linear-gradient(180deg, #5a4026, #3a2814); border: 0.08rem solid #8a6a3a; border-radius: 0.8rem;
+  box-shadow: inset 0 0.08rem 0 rgba(255,220,160,.2), 0 0.08rem 0.15rem rgba(0,0,0,.6);
+}
+.kv { display: flex; justify-content: space-between; padding: 0.12rem 0.55rem; font-size: 0.88rem; line-height: 1.25; }
+.kv:nth-child(even) { background: rgba(255,255,255,.035); }
+.kv .k { color: var(--label); font-weight: bold; }
+.kv .v { color: #fff; font-variant-numeric: tabular-nums; }
+.kv .v.up { color: #1eff00; } .kv .v.down { color: #ff3030; }
+
+.scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #6b5428 transparent; touch-action: pan-y; }
+.scroll::-webkit-scrollbar { width: 0.35rem; } .scroll::-webkit-scrollbar-thumb { background: #6b5428; border-radius: 0.2rem; }
+
+.bar {
+  position: relative; height: 1.15rem; border: 0.08rem solid #8a7a5a; border-radius: 0.2rem; background: rgba(0,0,0,.7); overflow: hidden;
+}
+.bar .fill { position: absolute; left: 0; top: 0; bottom: 0; }
+.bar .txt { position: absolute; inset: 0; text-align: center; font-size: 0.75rem; line-height: 1.05rem; color: #fff; text-shadow: 0 0 0.15rem #000, 0 0 0.15rem #000; }
+
+.empty-state { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; text-align: center; padding: 0 0.6rem; }

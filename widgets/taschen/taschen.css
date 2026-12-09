@@ -1,0 +1,5 @@
+.bag-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--slot), 1fr)); grid-auto-rows: var(--slot); gap: 0.2rem; align-content: start; }
+:root { --slot: 2.9rem; }
+.bag-slot { width: auto; height: auto; }
+.bag-foot { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; }
+.small-t { font-size: 0.8rem; }

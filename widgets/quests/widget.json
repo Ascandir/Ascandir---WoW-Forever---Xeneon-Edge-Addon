@@ -1,0 +1,17 @@
+{
+ "id": "com.ascandir.wowforever.quests",
+ "name": "WoW Forever - Quests",
+ "title": "WoW Forever - Quests",
+ "description": "Questlog aus WoW Forever live: Ziele mit Fortschritt, abgeschlossene und verfolgte Quests, Schwierigkeitsfarben.",
+ "translations": {
+  "Text size": "Textgröße",
+  "WoW Forever - Quests": "WoW Forever - Quests"
+ },
+ "css": [
+  "quests.css"
+ ],
+ "scripts": [
+  "app.js"
+ ],
+ "props": []
+}

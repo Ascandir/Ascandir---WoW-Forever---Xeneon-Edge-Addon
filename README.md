@@ -1,81 +1,84 @@
 # Ascandir – WoW Forever – Xeneon Edge
 
-Ein Widget für die **Corsair Xeneon Edge** mit vier Teilen aus WoW Forever:
+Fünf Widgets für die **Corsair Xeneon Edge**, die live zeigen, was in WoW Forever passiert. Jedes Widget ist einzeln, du ordnest sie in iCUE an, wie du willst:
 
-- **Talente**: die drei Bäume mit Rängen, Voraussetzungen und Wowhead-Beschreibung beim Antippen
-- **Werte**: Attribute, Nahkampf, Zauber, Verteidigung, Widerstände, Gold, Ø Gegenstandsstufe
-- **Taschen**: alle Taschen in einem Raster (Baganator-Stil), dazu die Bank, sobald du sie einmal geöffnet hast
-- **Damage-Meter**: Schaden und Heilung deiner Gruppe, **live**, pro Kampf und gesamt. Begleiter werden dem Besitzer zugerechnet.
-
-**Kein Zusatzprogramm.** Das Widget liest zwei Dateien direkt über iCUE:
-- die Datei des Ingame-Addons (Talente, Werte, Taschen)
-- das WoW-Kampflog (Damage-Meter)
-
----
-
-## Downloads
-
-- [Ascandir_XeneonEdge-Addon.zip](dist/Ascandir_XeneonEdge-Addon.zip): das Ingame-Addon
-- [AscandirWoWForever.icuewidget](dist/AscandirWoWForever.icuewidget): das Widget für iCUE
-
-Auf GitHub die Datei anklicken und oben rechts auf **Download** klicken.
-
-## Einrichtung
-
-1. **Addon:** `Ascandir_XeneonEdge-Addon.zip` nach `D:\Battle.net\Games\World of Warcraft\_forever_\Interface\AddOns\` entpacken. Danach WoW komplett neu starten.
-2. **Widget:** Doppelklick auf `AscandirWoWForever.icuewidget` und es in iCUE auf die Xeneon Edge ziehen. In voller Breite stehen alle vier Teile nebeneinander, in kleineren Größen gibt es Reiter.
-3. **Im Spiel:** **`/xew`** eingeben. Das speichert die Daten (die Oberfläche lädt kurz neu) und verbindet das Kampflog.
-
-In den Widget-Einstellungen von iCUE stehen der WoW-Ordner (`D:/Battle.net/Games/World of Warcraft/_forever_`) und dein Account-Ordner (`134976785#1`). Beide sind schon eingetragen.
-
-## Was wann aktuell ist
-
-| Teil | Aktualisierung |
+| Widget | Inhalt |
 |---|---|
-| Damage-Meter | live (wenige Sekunden Verzögerung, so schnell wie WoW das Kampflog schreibt) |
-| Talente, Werte, Taschen | bei `/xew`, `/reload` oder Ausloggen |
+| **Charakter** | Charakterfenster wie im Spiel: 3D-Charakter (per Wischen drehbar), Ausrüstung mit Gegenstandsstufe, Reiter für **Werte, Ruf, Fertigkeiten, Währungen** |
+| **Taschen** | alle Taschen live in einem Raster, Bank vom letzten Besuch |
+| **Karte** | Zonenkarte mit Live-Position, Blickrichtung, Laufspur und Quest-Markierungen |
+| **Damage-Meter** | Schaden und Heilung der Gruppe live, pro Kampf und gesamt |
+| **Quests** | Questlog live mit Fortschritt, abgeschlossen und verfolgt |
 
-WoW lässt Addons nur beim Neuladen oder Ausloggen in Dateien schreiben. Ganz ohne Zusatzprogramm geht es deshalb nicht live für Taschen und Talente.
+## Installation
 
-## Befehle
+1. **[AscandirXeneonEdge-Setup.exe](dist/AscandirXeneonEdge-Setup.exe)** herunterladen (auf GitHub anklicken, dann oben rechts auf **Download**) und starten.
+   Windows warnt eventuell („Der Computer wurde durch Windows geschützt“), weil das Programm nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
+2. Im Installer:
+   - **Begleit-App** wird installiert (ohne Adminrechte).
+   - **Ingame-Addon** wird in deinen WoW-Ordner kopiert. Der Installer schlägt den Ordner vor, bei dir `D:\Battle.net\Games\World of Warcraft\_forever_`.
+   - **Mit Windows starten** ist angehakt.
+   - Am Ende **„Widgets in iCUE importieren“** angehakt lassen: iCUE öffnet für jedes der fünf Widgets den Import.
+3. WoW starten (bzw. neu starten, damit das Addon geladen wird).
+4. In iCUE die Widgets auf die Xeneon Edge ziehen und anordnen.
+
+Fertig. Die Begleit-App läuft unsichtbar im Infobereich der Taskleiste (Symbol mit goldenem Pfeil). Ein Rechtsklick zeigt den Status.
+
+Deinstallieren: Windows-Einstellungen → Apps → „Ascandir Xeneon Edge“.
+
+## Wie es funktioniert
+
+WoW lässt Addons nichts nach außen schicken und keine Dateien schreiben (außer beim `/reload`/Ausloggen). Deshalb:
+
+- Das **Addon** zeigt oben links im Spiel einen **winzigen Farbstreifen** (244 × 4 Pixel). Darin stecken Position, Gold, Stufe und reihum alle Taschenplätze, Ausrüstung, Werte, Ruf, Fertigkeiten und Quests. Geändertes kommt sofort, der Rest alle paar Sekunden.
+- Die **Begleit-App** liest nur diesen Streifen, etwa 8-mal pro Sekunde, und gibt die Daten an die Widgets. Läuft WoW nicht, ruht sie fast vollständig. Sie ist 50 KB groß und nutzt das in Windows eingebaute .NET.
+- Das **Damage-Meter** liest das WoW-Kampflog. Das Addon schaltet es automatisch ein.
+- **Kartenbilder:** Betrittst du eine Zone zum ersten Mal, zeichnet das Addon die Zonenkarte etwa 1 Sekunde in die Bildschirmmitte und die App fotografiert sie. Danach liegt sie im Zwischenspeicher. OpenMap & Co. bleiben dabei unberührt.
+- **Icons, Gegenstandsnamen und das 3D-Modell** kommen von Wowhead und werden zwischengespeichert. Dafür braucht die App Internet.
+
+## Befehle im Spiel
 
 | Befehl | Wirkung |
 |---|---|
-| `/xew` | Daten speichern (UI neu laden) |
-| `/xew log` | Kampflog automatisch einschalten (an/aus, Standard: an) |
-| `/xew status` | Status anzeigen |
+| `/xew karte` | Karte der aktuellen Zone (neu) übertragen |
+| `/xew autokarte` | neue Zonen automatisch übertragen (an/aus, Standard: an) |
+| `/xew pixel` | Live-Streifen an/aus |
+| `/xew log` | Kampflog fürs Damage-Meter an/aus |
+| `/xew sync` | Namen, Gilde, Bank, Questtexte sofort speichern (lädt die UI neu) |
+| `/xew status` | Status |
 
 ## Gut zu wissen
 
-- **Kampflog:** Das Addon schaltet beim Login und bei jedem `/xew` das WoW-Kampflog ein und beginnt eine neue Datei. So findet das Widget sie sofort. Die Dateien liegen in `_forever_\Logs` und können mit der Zeit groß werden. Alte `WoWCombatLog-…txt` kannst du gefahrlos löschen.
-- **Startreihenfolge:** Startet iCUE erst nach WoW, findet das Widget das Kampflog nach dem nächsten `/xew`.
-- **Icons** holt das Widget von Wowhead (braucht Internet). Ohne Verbindung erscheinen Buchstaben.
-- **Andere Addons** (OpenMap, Questie, Baganator, FlareUI): Das Addon liest nur Daten und fasst keine Fenster an.
-- **Blizzards Regeln:** Es wird nichts automatisiert und kein Bildschirm ausgelesen. Das Widget liest nur Dateien, die WoW selbst schreibt (wie Warcraft Logs).
+- **Live-Streifen:** Nichts darf die linke obere Ecke von WoW verdecken. **HDR in Windows aus**, WoW im **Fenstermodus (Vollbild)**.
+- **3D-Charakter:** Rasse, Geschlecht und Ausrüstung kommen live aus dem Spiel. Gesicht und Frisur gibt WoW nicht an Addons weiter, die stellst du einmal unter **Aussehen** ein. Gegenstände, die Wowhead nicht kennt, fehlen am Modell.
+- **Namen neuer Gegenstände und Quests** holt die App von Wowhead. Die Questzieltexte kommen beim nächsten Login oder mit `/xew sync`.
+- **Andere Addons** (OpenMap, Questie, Baganator, FlareUI): Das Addon liest nur Daten und verändert keine fremden Fenster.
+- **Blizzards Regeln:** Es wird nichts automatisiert und kein Spielspeicher gelesen. Das Auslesen eines Bildschirmbereichs durch ein Fremdprogramm ist trotzdem eine Grauzone. Nutzung auf eigenes Risiko.
 
 ## Probleme?
 
-| Anzeige | Lösung |
+| Anzeige im Widget | Lösung |
 |---|---|
-| „Noch keine Addon-Daten“ | im Spiel `/xew` |
-| „Kampflog: wartet“ | im Spiel `/xew` |
-| „Dateizugriff von iCUE noch nicht bereit“ | iCUE aktualisieren (der Dateizugriff für Widgets ist neu) und das Widget neu hinzufügen |
-| Anderer WoW-Ordner | iCUE erlaubt nur fest eingetragene Ordner (`manifest.json`, `permissions`). Gib mir Bescheid, dann trage ich ihn ein. |
+| „Begleit-App nicht gestartet“ | Startmenü → Ascandir Xeneon Edge |
+| „WoW läuft nicht“ | WoW starten |
+| „Kein Live-Signal“ | linke obere Ecke frei? HDR aus? `/xew pixel` an? |
+| Karte fehlt | `/xew karte` |
 
-## Auf CurseForge veröffentlichen
+Rechtsklick auf das Taskleisten-Symbol → **Protokoll öffnen** zeigt, was die App gerade macht. Mit **WoW-Ordner wählen …** stellst du den Ordner von Hand ein.
 
-1. Auf <https://authors.curseforge.com> ein Projekt anlegen (World of Warcraft → Addon) und die **Projekt-ID** notieren.
-2. Unter <https://authors.curseforge.com/account/api-tokens> einen **API-Token** erzeugen.
-3. Im GitHub-Repo unter **Settings → Secrets and variables → Actions** das Secret `CF_API_KEY` (Token) und die Variable `CF_PROJECT_ID` (Projekt-ID) anlegen.
-4. Neue Version: Version in der `.toc` erhöhen, ein Tag wie `v2.0.1` pushen. Die Aktion „CurseForge“ lädt hoch.
+## CurseForge
 
-Erkennt CurseForge die Spielversion „WoW Forever“ nicht automatisch, lade die erste Version einmal von Hand hoch.
+Das Repo ist vorbereitet, das Addon per GitHub-Aktion auf CurseForge zu veröffentlichen: Projekt auf <https://authors.curseforge.com> anlegen, API-Token erzeugen, im GitHub-Repo unter *Settings → Secrets and variables → Actions* `CF_API_KEY` (Secret) und `CF_PROJECT_ID` (Variable) eintragen, dann ein Tag wie `v3.0.1` pushen.
 
 ## Für Entwickler
 
 ```
-addon/Ascandir_XeneonEdge/   Ingame-Addon (Lua)
-widget/                      iCUE-Widget (HTML/CSS/JS, Plugin "File System Provider")
-tests/                       Test ohne WoW und iCUE (pip install lupa playwright)
-tools/build.py               baut dist/ (npm install -g icuewidget-cli)
+addon/Ascandir_XeneonEdge/   Ingame-Addon (Lua): Records.lua (Live-Datensätze), Pixel.lua (Streifen), Capture.lua (Karten)
+companion/src/               Begleit-App (C#, .NET Framework 4.x): Core (Streifen, Dateien, Kampflog), Web (localhost:47800), Program (Tray)
+widgets/                     fünf Widgets + shared/ (gemeinsamer Code)
+installer/setup.nsi          Installer (NSIS)
+tests/test_e2e.py            Ende-zu-Ende-Test: Addon (lupa) -> App (Mono) -> Widgets (Playwright)
+tools/build.py               baut build/ und dist/ (benötigt mono-mcs, nsis, icuewidget-cli)
 ```
+
+3D-Modell: Wowhead ZamModelViewer, Einbindung angelehnt an [wow-model-viewer](https://github.com/Miorey/wow-model-viewer) (ISC). Spielgrafiken und Modelldaten gehören Blizzard Entertainment bzw. Wowhead.

@@ -1,0 +1,7 @@
+.map-wrap { position: relative; flex: 1 1 auto; min-height: 0; margin: 0.3rem; }
+.map-canvas { position: absolute; inset: 0; }
+.map-hint { position: absolute; left: 50%; bottom: 0.6rem; transform: translateX(-50%); padding: 0.3rem 0.7rem; background: rgba(0,0,0,.75);
+  border: 0.06rem solid var(--border-inner); border-radius: 0.3rem; font-size: 0.8rem; white-space: nowrap; }
+.map-hint[hidden] { display: none; }
+.map-zoom { position: absolute; top: 0.3rem; right: 0.3rem; display: flex; gap: 0.2rem; }
+.coords { font-size: 0.85rem; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,8 @@
+.meter-info { display: flex; justify-content: space-between; font-size: 0.85rem; }
+.meter-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 0.12rem; }
+.meter-row { position: relative; flex: 0 0 auto; height: 1.7rem; background: rgba(0,0,0,.55); border: 0.06rem solid rgba(0,0,0,.8);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 0.4rem; font-size: 0.88rem; overflow: hidden; }
+.meter-fill { position: absolute; left: 0; top: 0; bottom: 0; transition: width .25s; }
+.meter-name, .meter-val { position: relative; color: #fff; text-shadow: 0 0 0.15rem #000, 0 0 0.15rem #000; white-space: nowrap; }
+.meter-name { overflow: hidden; text-overflow: ellipsis; margin-right: 0.4rem; }
+.meter-val .dim { color: #ddd; font-size: 0.78rem; }

@@ -1,0 +1,17 @@
+{
+ "id": "com.ascandir.wowforever.karte",
+ "name": "WoW Forever - Karte",
+ "title": "WoW Forever - Karte",
+ "description": "Zonenkarte aus WoW Forever mit deiner Live-Position, Blickrichtung, Laufspur und Quest-Markierungen.",
+ "translations": {
+  "Text size": "Textgröße",
+  "WoW Forever - Karte": "WoW Forever - Karte"
+ },
+ "css": [
+  "karte.css"
+ ],
+ "scripts": [
+  "app.js"
+ ],
+ "props": []
+}

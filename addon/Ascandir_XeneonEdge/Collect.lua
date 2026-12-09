@@ -339,3 +339,175 @@ function Collect.Talents()
   result.unspent = num(safe(UnitCharacterPoints, "player"))
   return result
 end
+
+function Collect.MapName(mapID)
+  local info = mapID and safe(C_Map.GetMapInfo, mapID)
+  if type(info) == "table" then return info.name end
+  return nil
+end
+
+------------------------------------------------------------------------
+-- Ruf, Fertigkeiten, Währungen (für die Reiter im Charakter-Teil)
+------------------------------------------------------------------------
+function Collect.Reputation()
+  local list = {}
+  if C_Reputation and C_Reputation.GetNumFactions and C_Reputation.GetFactionDataByIndex then
+    local n = num(safe(C_Reputation.GetNumFactions)) or 0
+    for i = 1, n do
+      local d = safe(C_Reputation.GetFactionDataByIndex, i)
+      if type(d) == "table" and d.name then
+        list[#list + 1] = {
+          i = i, id = num(d.factionID), name = d.name, desc = d.description, header = d.isHeader and true or nil,
+          child = d.isChild and true or nil, hasRep = d.isHeaderWithRep and true or nil, standing = num(d.reaction),
+          min = num(d.currentReactionThreshold), max = num(d.nextReactionThreshold), value = num(d.currentStanding),
+          war = d.atWarWith and true or nil,
+        }
+      end
+    end
+    return list
+  end
+  local n = num(safe(GetNumFactions)) or 0
+  for i = 1, n do
+    local name, desc, standing, bMin, bMax, bValue, atWar, _, isHeader, _, hasRep, _, isChild, factionID = safe(GetFactionInfo, i)
+    if name then
+      list[#list + 1] = {
+        i = i, id = num(factionID), name = name, desc = desc, header = isHeader and true or nil, child = isChild and true or nil,
+        hasRep = hasRep and true or nil, standing = num(standing), min = num(bMin), max = num(bMax), value = num(bValue),
+        war = atWar and true or nil,
+      }
+    end
+  end
+  return list
+end
+
+function Collect.Skills()
+  local list = {}
+  local n = num(safe(GetNumSkillLines)) or 0
+  for i = 1, n do
+    local name, isHeader, _, rank, temp, mod, maxRank = safe(GetSkillLineInfo, i)
+    if name then
+      list[#list + 1] = { i = i, name = name, header = isHeader and true or nil, rank = num(rank), max = num(maxRank),
+        bonus = (num(temp) or 0) + (num(mod) or 0) }
+    end
+  end
+  if n == 0 and GetProfessions then
+    for _, idx in ipairs({ safe(GetProfessions) }) do
+      if idx then
+        local name, icon, rank, maxRank = safe(GetProfessionInfo, idx)
+        if name then list[#list + 1] = { i = #list + 1, name = name, rank = num(rank), max = num(maxRank), icon = icon } end
+      end
+    end
+  end
+  return list
+end
+
+function Collect.Currencies()
+  local list = {}
+  if not (C_CurrencyInfo and C_CurrencyInfo.GetCurrencyListSize) then return list end
+  local n = num(safe(C_CurrencyInfo.GetCurrencyListSize)) or 0
+  for i = 1, n do
+    local d = safe(C_CurrencyInfo.GetCurrencyListInfo, i)
+    if type(d) == "table" and d.name then
+      list[#list + 1] = { name = d.name, header = d.isHeader and true or nil, count = num(d.quantity), max = num(d.maxQuantity),
+        icon = num(d.iconFileID) }
+    end
+  end
+  return list
+end
+
+------------------------------------------------------------------------
+-- Quests (Blizzard-Questlog, egal ob Questie die Anzeige übernimmt)
+------------------------------------------------------------------------
+local function objectivesFor(questID, logIndex)
+  local list = {}
+  if C_QuestLog and C_QuestLog.GetQuestObjectives and questID then
+    local objs = safe(C_QuestLog.GetQuestObjectives, questID)
+    if type(objs) == "table" then
+      for _, o in ipairs(objs) do
+        list[#list + 1] = {
+          text = o.text, done = o.finished and true or false,
+          have = num(o.numFulfilled), need = num(o.numRequired), type = o.type,
+        }
+      end
+      return list
+    end
+  end
+  if GetNumQuestLeaderBoards and logIndex then
+    local n = num(safe(GetNumQuestLeaderBoards, logIndex)) or 0
+    for j = 1, n do
+      local text, oType, finished = safe(GetQuestLogLeaderBoard, j, logIndex)
+      local have, need = (text or ""):match("(%d+)%s*/%s*(%d+)")
+      list[#list + 1] = { text = text, type = oType, done = finished and true or false, have = tonumber(have), need = tonumber(need) }
+    end
+  end
+  return list
+end
+
+local function questWaypoint(questID)
+  if not (C_QuestLog and questID) then return nil end
+  if C_QuestLog.GetNextWaypoint then
+    local mapID, x, y = safe(C_QuestLog.GetNextWaypoint, questID)
+    if num(mapID) and num(x) then return { map = mapID, x = round(x, 4), y = round(y, 4) } end
+  end
+  return nil
+end
+
+function Collect.Quests()
+  local quests = {}
+  local header
+  if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo then
+    local n = num(safe(C_QuestLog.GetNumQuestLogEntries)) or 0
+    for i = 1, n do
+      local info = safe(C_QuestLog.GetInfo, i)
+      if type(info) == "table" then
+        if info.isHeader then
+          header = info.title
+        elseif not info.isHidden then
+          local qid = info.questID
+          local q = {
+            id = qid, title = info.title, level = num(info.level), header = header,
+            group = num(info.suggestedGroup), daily = (info.frequency or 0) > 0 or nil,
+          }
+          q.complete = safe(C_QuestLog.IsComplete, qid) and true or false
+          q.failed = safe(C_QuestLog.IsFailed, qid) and true or nil
+          local watch = safe(C_QuestLog.GetQuestWatchType, qid)
+          if watch ~= nil then q.tracked = true end
+          q.objectives = objectivesFor(qid, i)
+          q.wp = questWaypoint(qid)
+          quests[#quests + 1] = q
+        end
+      end
+    end
+  elseif GetNumQuestLogEntries then
+    local n = num((safe(GetNumQuestLogEntries))) or 0
+    for i = 1, n do
+      local title, level, group, isHeader, _, isComplete, frequency, questID = safe(GetQuestLogTitle, i)
+      if isHeader then
+        header = title
+      elseif title then
+        quests[#quests + 1] = {
+          id = questID, title = title, level = num(level), header = header, group = num(group),
+          complete = isComplete == 1 or isComplete == true, failed = isComplete == -1 or nil,
+          daily = (frequency or 1) > 1 or nil,
+          tracked = (IsQuestWatched and safe(IsQuestWatched, i)) and true or nil,
+          objectives = objectivesFor(questID, i),
+        }
+      end
+    end
+  end
+  return quests
+end
+
+-- Quest-Markierungen auf der aktuellen Karte (sofern der Client sie liefert)
+function Collect.QuestPOIs(mapID)
+  local pois = {}
+  if not (mapID and C_QuestLog and C_QuestLog.GetQuestsOnMap) then return pois end
+  local list = safe(C_QuestLog.GetQuestsOnMap, mapID)
+  if type(list) ~= "table" then return pois end
+  for _, q in ipairs(list) do
+    if num(q.x) and num(q.y) then
+      pois[#pois + 1] = { id = q.questID, x = round(q.x, 4), y = round(q.y, 4) }
+    end
+  end
+  return pois
+end

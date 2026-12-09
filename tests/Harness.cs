@@ -1,0 +1,31 @@
+// Testprogramm: echte Begleit-App-Logik ohne WoW. Speist gerenderte Streifen ein und startet den Webserver.
+using System;
+using System.Drawing;
+using System.IO;
+using System.Threading;
+namespace Ascandir.XeneonEdge
+{
+    static class Harness
+    {
+        static void Main(string[] a)
+        {
+            var core = new Core();
+            core.Config.WowPath = a[0];
+            core.Locate();
+            core.LoadSnapshot();
+            var web = new Web(core);
+            if (!web.Start()) { Console.WriteLine("WEB FAIL " + web.Error); return; }
+            var frames = Directory.GetFiles(a[1], "strip*.png");
+            Array.Sort(frames);
+            int ok = 0;
+            foreach (var f in frames) using (var b = new Bitmap(f)) if (core.ProcessStrip(b, b.Width, b.Height) != null) ok++;
+            core.TailCombatLog();
+            Console.WriteLine("FRAMES " + ok + "/" + frames.Length + " SNAPSHOT " + (core.SnapshotJson != null) + " DIR " + core.ForeverDir);
+            // Bildübertragungsseite (Karte) wie im Spiel ausschneiden
+            if (a.Length > 2 && File.Exists(a[2]))
+                using (var page = new Bitmap(a[2])) Console.WriteLine("CELLS " + string.Join(",", Strip.ExtractCells(page, 4, core.MapDir)));
+            Console.Out.Flush();
+            while (true) { Thread.Sleep(500); core.TailCombatLog(); }
+        }
+    }
+}

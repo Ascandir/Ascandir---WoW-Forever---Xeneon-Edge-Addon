@@ -1,0 +1,42 @@
+/* Charakter-Widget: Aufbau wie das Ingame-Charakterfenster */
+.char-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 0.35rem; padding: 0.4rem 0.3rem 0.4rem 0.5rem; }
+.doll { flex: 1 1 58%; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.doll-sub { text-align: center; font-family: var(--font-title); font-size: 1.05rem; text-shadow: 0 0.08rem 0.12rem #000; }
+.doll-mid { flex: 1 1 auto; min-height: 0; display: flex; gap: 0.4rem; }
+:root { --slot: min(3.1rem, calc((100vh - 9rem) / 8.6)); }
+.slot-col { display: flex; flex-direction: column; justify-content: space-between; }
+.slot-row { display: flex; justify-content: center; gap: 0.35rem; }
+.model-col { position: relative; flex: 1 1 auto; min-width: 0; touch-action: none; cursor: grab; }
+.model3d { position: absolute; inset: 0; }
+.model3d canvas { width: 100% !important; height: 100% !important; background: transparent !important; }
+.model-msg { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: var(--dim); font-size: 0.8rem; padding: 0 0.6rem; pointer-events: none; }
+.model-msg[hidden] { display: none; }
+.model-tools { position: absolute; left: 0; right: 0; bottom: 0.2rem; display: flex; flex-wrap: wrap; gap: 0.2rem; justify-content: center; opacity: 0.85; }
+.info {
+  flex: 1 1 42%; min-width: 0; padding: 0.2rem 0.25rem;
+  background: rgba(0,0,0,.35); border: 0.08rem solid #3a2f1c; border-radius: 0.3rem;
+}
+.side-tabs { flex: 0 0 auto; display: flex; flex-direction: column; gap: 0.3rem; padding-top: 0.2rem; }
+.side-tab {
+  width: 2.6rem; height: 2.6rem; padding: 0.12rem; border-radius: 0.35rem; cursor: pointer;
+  background: #111; border: 0.12rem solid #6b5a3a; box-shadow: 0 0 0.25rem #000;
+  color: var(--gold); font-family: var(--font-title); font-size: 1rem;
+}
+.side-tab img { width: 100%; height: 100%; border-radius: 0.2rem; display: block; filter: brightness(0.7) saturate(0.8); }
+.side-tab.active { border-color: var(--gold); box-shadow: 0 0 0.45rem rgba(255,209,0,.6); }
+.side-tab.active img { filter: none; }
+.rep-head { display: flex; justify-content: space-between; margin: 0.35rem 0.1rem 0.15rem; padding: 0.2rem 0.5rem;
+  color: var(--gold); font-size: 0.9rem; border: 0.08rem solid #6b5428; border-radius: 0.25rem; background: linear-gradient(180deg, #2a2012, #15100a); }
+.rep-head .dash { color: var(--gold); }
+.rep-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.18rem 0.4rem; border-radius: 0.2rem; }
+.rep-row.child { padding-left: 1rem; }
+.rep-name { flex: 1 1 45%; min-width: 0; font-size: 0.85rem; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep-bar { flex: 1 1 55%; }
+.money-big { text-align: center; font-size: 1.3rem; padding: 0.4rem; }
+.appear { position: absolute; right: 3.6rem; top: 2.4rem; z-index: 20; width: 15rem; padding: 0.55rem;
+  background: rgba(10,8,5,.96); border: 0.1rem solid var(--border-inner); border-radius: 0.35rem; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; }
+.appear-row { display: flex; align-items: center; gap: 0.3rem; }
+.appear-row .k { flex: 1 1 auto; color: var(--label); }
+.appear-val { min-width: 1.8rem; text-align: center; }
+.small { font-size: 0.75rem; }
+body.narrow .doll, body.narrow .info { flex-basis: 100%; }

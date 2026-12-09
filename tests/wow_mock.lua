@@ -10,7 +10,7 @@ function time() return 1765300000 end
 function GetLocale() return "deDE" end
 
 local timers = {}
-C_Timer = { After = function(d, fn) timers[#timers + 1] = fn end }
+C_Timer = { After = function(d, fn) timers[#timers + 1] = fn end, NewTicker = function() return {} end }
 function RunTimers()
   local n = 0
   while #timers > 0 and n < 500 do
@@ -187,3 +187,17 @@ function StepTimer()
   if fn then fn() return true end
   return false
 end
+
+local factions = {
+  { "Horde", nil, 4, 0, 0, 0, false, false, true, false, false, false, false, 67 },
+  { "Dunkelspeertrolle", "Dieser Stamm verbannter Trolle hat sich Thrall angeschlossen.", 5, 3000, 9000, 4115, false, false, false, false, true, false, true, 530 },
+  { "Orgrimmar", "Hauptstadt der Horde.", 5, 3000, 9000, 6000, false, false, false, false, true, false, true, 76 },
+  { "Unterstadt", "", 4, 0, 3000, 2800, false, false, false, false, true, false, true, 68 },
+}
+function GetNumFactions() return #factions end
+function GetFactionInfo(i) return unpack(factions[i]) end
+local skills = { { "Berufe", true }, { "Bergbau", false, false, 75, 0, 0, 150 }, { "Schmiedekunst", false, false, 60, 0, 5, 75 },
+  { "Waffenfertigkeiten", true }, { "Äxte", false, false, 98, 0, 0, 100 } }
+function GetNumSkillLines() return #skills end
+function GetSkillLineInfo(i) return unpack(skills[i]) end
+KEYRING_CONTAINER = -2
