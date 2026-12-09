@@ -6,7 +6,6 @@ move-folders:
 
 ignore:
   - widget
-  - companion
   - tests
   - tools
   - dist

@@ -1,212 +1,122 @@
-"""End-to-end-Test ohne WoW: Addon mit Mock-API laufen lassen, Pixel-Streifen und
-Bildseiten rendern und mit einem Python-Nachbau der Begleit-App-Dekodierung (XewCore.cs) prüfen."""
-import json, os, sys, re
+"""Test ohne WoW und ohne iCUE:
+1) Addon mit nachgebauter WoW-API laufen lassen -> SavedVariables-Datei wie WoW schreiben
+2) Widget im Browser öffnen, iCUE-Dateizugriff nachbauen, SavedVariables + Kampflog einspeisen
+3) Werte, Talente, Taschen und Damage-Meter prüfen, Screenshots ablegen"""
+import json, os, threading, http.server, functools
 from lupa import LuaRuntime
-from PIL import Image, ImageDraw
+from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADDON = os.path.join(ROOT, "addon", "Ascandir_XeneonEdge")
 OUT = os.path.join(ROOT, "tests", "out")
 os.makedirs(OUT, exist_ok=True)
 
+# ---------------------------------------------------------------- 1) Addon
 lua = LuaRuntime(unpack_returned_tuples=True)
 lua.execute(open(os.path.join(ROOT, "tests", "wow_mock.lua"), encoding="utf-8").read())
 toc = open(os.path.join(ADDON, "Ascandir_XeneonEdge.toc"), encoding="utf-8").read()
-files = [l.strip() for l in toc.splitlines() if l.strip().endswith(".lua")]
 ns = lua.eval("{}")
-for f in files:
+for f in [l.strip() for l in toc.splitlines() if l.strip().endswith(".lua")]:
     chunk = lua.eval("function(src, name) local f, e = load(src, '@'..name) if not f then error(e) end return f end")(
         open(os.path.join(ADDON, f), encoding="utf-8").read(), f)
     chunk("Ascandir_XeneonEdge", ns)
-
 g = lua.globals()
-# Ereignisse auslösen wie im Spiel
-frames = list(g.ALL_FRAMES.values())
-evframe = [fr for fr in frames if fr.scripts and fr.scripts["OnEvent"] and fr.events and fr.events["PLAYER_LOGIN"]][0]
-on = evframe.scripts["OnEvent"]
-on(evframe, "ADDON_LOADED", "Ascandir_XeneonEdge")
-on(evframe, "PLAYER_LOGIN")
-on(evframe, "PLAYER_ENTERING_WORLD")
+ev = [fr for fr in g.ALL_FRAMES.values() if fr.scripts and fr.scripts["OnEvent"]][0]
+on = ev.scripts["OnEvent"]
+on(ev, "ADDON_LOADED", "Ascandir_XeneonEdge")
+on(ev, "PLAYER_ENTERING_WORLD", True, False)
 g.RunTimers()
+assert g.LOGGING is True, "Kampflog muss eingeschaltet sein"
+data = json.loads(g.AscandirXEW_JSON)
+assert data["char"]["name"] == "Magnus" and len(data["talents"]["trees"]) == 3 and data["bags"][0]["size"] == 16
+print("Addon OK:", len(g.AscandirXEW_JSON), "Zeichen")
 
-js = g.AscandirXEW_JSON
-assert js, "kein Schnappschuss"
-data = json.loads(js)
-assert data["char"]["name"] == "Magnus"
-assert data["char"]["zone"] == "Dämmerwald"
-assert len(data["equipment"]) == 19
-assert data["equipment"][15]["name"] == 'Großschwert "Zorn"', data["equipment"][15]
-assert data["bags"][0]["size"] == 16 and len(data["bags"][0]["items"]) == 5
-assert len(data["talents"]["trees"]) == 3 and data["talents"]["trees"][0]["talents"][2]["req"] == [1, 1]
-assert data["quests"][0]["header"] == "Dämmerwald" and data["quests"][0]["tracked"] is True
-assert data["quests"][1]["complete"] is True
-print("Schnappschuss OK:", len(js), "Zeichen")
-
-# --- SavedVariables wie WoW schreiben (Lua-String mit Escapes) und wie die App lesen
 def lua_quote(s):
-    out = []
-    for ch in s.encode("utf-8"):
-        c = chr(ch)
-        if c == '"': out.append('\\"')
-        elif c == '\\': out.append('\\\\')
-        elif c == '\n': out.append('\\n')
-        elif ch < 32: out.append('\\%d' % ch)
-        else: out.append(None); out[-1] = bytes([ch])
-    b = b"".join(x if isinstance(x, bytes) else x.encode() for x in out)
-    return b'"' + b + b'"'
+    out = bytearray(b'"')
+    for b in s.encode("utf-8"):
+        if b == 34: out += b'\\"'
+        elif b == 92: out += b'\\\\'
+        elif b == 10: out += b'\\n'
+        elif b < 32: out += b'\\%d' % b
+        else: out.append(b)
+    out += b'"'
+    return bytes(out)
+sv = (b"\nAscandirXEW_JSON = " + lua_quote(g.AscandirXEW_JSON) + b"\nAscandirXEW_Settings = {\n[\"combatLog\"] = true,\n}\n").decode("utf-8")
 
-sv = b"\nAscandirXEW_JSON = " + lua_quote(js) + b"\nAscandirXEW_Settings = {\n[\"pixel\"] = true,\n}\n"
+# Kampflog im Retail-Format mit erweitertem Log (17 Zusatzfelder)
+def adv(info, owner="0000000000000000"):
+    return [info, owner, "800", "1000", "0", "0", "0", "0", "0", "-1", "0", "0", "0", "-1234.56", "567.89", "1431", "1.2345", "42"]
+ME, JO, PET, MOB = "Player-1-0000AAAA", "Player-1-0000BBBB", "Pet-0-1-2-3-4-0000CCCC", "Creature-0-1-2-3-4-5"
+lines = ["12/9/2026 20:15:00.0000  COMBAT_LOG_VERSION,22,ADVANCED_LOG_ENABLED,1,BUILD_VERSION,12.0.0,PROJECT_ID,1"]
+def L(t, *f): lines.append("12/9/2026 20:15:%06.3f  " % t + ",".join(f))
+L(1, "SPELL_SUMMON", JO, '"Joscha-Everlook"', "0x512", "0x0", PET, '"Wolf"', "0x1112", "0x0", "883", '"Begleiter rufen"', "0x1")
+for i in range(10):
+    t = 2 + i
+    L(t, "SPELL_DAMAGE", ME, '"Magnus-Everlook"', "0x511", "0x0", MOB, '"Ghul"', "0x10a48", "0x0", "12294", '"Tödlicher Stoß"', "0x1",
+      *adv(MOB), "300", "300", "-1", "1", "0", "0", "0", "nil", "nil", "nil", "nil")
+    L(t + .2, "SWING_DAMAGE", JO, '"Joscha-Everlook"', "0x512", "0x0", MOB, '"Ghul"', "0x10a48", "0x0",
+      *adv(JO), "150", "150", "-1", "1", "0", "0", "0", "nil", "nil", "nil", "nil")
+    L(t + .4, "SWING_DAMAGE", PET, '"Wolf"', "0x1112", "0x0", MOB, '"Ghul"', "0x10a48", "0x0",
+      *adv(PET, JO), "50", "50", "-1", "1", "0", "0", "0", "nil", "nil", "nil", "nil")
+    L(t + .5, "SPELL_HEAL", JO, '"Joscha-Everlook"', "0x512", "0x0", ME, '"Magnus-Everlook"', "0x511", "0x0", "2061", '"Blitzheilung"', "0x2",
+      *adv(JO), "400", "400", "100", "0", "nil")
+L(11, "SPELL_DAMAGE", MOB, '"Ghul"', "0x10a48", "0x0", ME, '"Magnus-Everlook"', "0x511", "0x0", "1", '"Biss"', "0x1",
+  *adv(ME), "999", "999", "-1", "1", "0", "0", "0", "nil", "nil", "nil", "nil")
 
-def extract_lua_string(b, var):  # Nachbau von XewCore.ExtractLuaString
-    key = var.encode()
-    i = b.find(b"\n" + key)
-    assert i >= 0
-    j = i + 1 + len(key)
-    while b[j:j+1] in (b" ", b"\t"): j += 1
-    assert b[j:j+1] == b"="; j += 1
-    while b[j:j+1] in (b" ", b"\t"): j += 1
-    assert b[j:j+1] == b'"'; j += 1
-    out = bytearray()
-    esc = {ord('n'): 10, ord('t'): 9, ord('r'): 13, ord('\\'): 92, ord('"'): 34, ord("'"): 39}
-    while j < len(b):
-        c = b[j]
-        if c == 34: break
-        if c != 92: out.append(c); j += 1; continue
-        j += 1; e = b[j]
-        if e in esc: out.append(esc[e]); j += 1
-        elif 48 <= e <= 57:
-            v = 0; n = 0
-            while n < 3 and 48 <= b[j] <= 57: v = v * 10 + b[j] - 48; j += 1; n += 1
-            out.append(v & 255)
-        else: out.append(e); j += 1
-    return out.decode("utf-8")
+# ---------------------------------------------------------------- 2) Widget im Browser
+Handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT)
+Handler.log_message = lambda *a: None
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+url = "http://127.0.0.1:%d/widget/index.html" % srv.server_address[1]
 
-assert json.loads(extract_lua_string(sv, "AscandirXEW_JSON")) == data
-print("SavedVariables-Rundreise OK")
-
-PHYS_W, PHYS_H = 2560, 1440
-# --- Rendern
-def render(w=PHYS_W, h=PHYS_H, only=None):
-    img = Image.new("RGB", (w, h), (40, 60, 80))
-    d = ImageDraw.Draw(img)
-    unit = 768 / PHYS_H
-    for r in list(g.ALL_FRAMES.values()):
-        if r.kind != "tex" or not g.IsVisible(r):
-            continue
-        x, y = g.AbsPos(r)
-        px, py = round(x / unit), round(y / unit)
-        pw, ph = round(r.w / unit), round(r.h / unit)
-        if r.color:
-            col = tuple(int(round(r.color[i] * 255)) for i in (1, 2, 3))
-        elif r.tex:
-            # Spieltextur: deterministische Pseudo-Farbe ohne Magenta
-            t = int(r.tex) if not isinstance(r.tex, str) else sum(map(ord, r.tex))
-            col = (60 + t % 150, 40 + (t // 7) % 160, 50 + (t // 13) % 120)
+STUB = """
+window.__watched = [];
+function sig(){ var fns=[]; return { connect:function(f){fns.push(f)}, emit:function(){var a=arguments; fns.forEach(function(f){f.apply(null,a)})} }; }
+window.plugins = { Filesystemprovider: { fileChanged: sig(), fileContentDiff: sig(), fileAdded: sig(), fileRemoved: sig(),
+  watchPath: function(p){ window.__watched.push(p) }, unwatchPath: function(){}, clearPaths: function(){ window.__watched = [] } } };
+window.pluginFilesystemprovider_initialized = true;
+window.fetch = function(){ return Promise.reject(new Error('offline')) };
+"""
+BASE = "D:/Battle.net/Games/World of Warcraft/_forever_"
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for W, H in [(2536, 696), (840, 696)]:
+        pg = b.new_page(viewport={"width": W, "height": H})
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.add_init_script(STUB)
+        pg.goto(url)
+        pg.wait_for_timeout(400)
+        watched = pg.evaluate("window.__watched")
+        assert BASE + "/WTF/Account/134976785#1/SavedVariables/Ascandir_XeneonEdge.lua" in watched, watched
+        assert BASE + "/Logs" in watched, watched
+        svpath = BASE + "/WTF/Account/134976785#1/SavedVariables/Ascandir_XeneonEdge.lua"
+        pg.evaluate("([p, c]) => window.plugins.Filesystemprovider.fileChanged.emit(p, c)", [svpath, sv])
+        logp = BASE + "/Logs/WoWCombatLog-120926_201500.txt"
+        pg.evaluate("([p]) => window.plugins.Filesystemprovider.fileAdded.emit(p, '')", [logp])
+        pg.evaluate("([p, l]) => window.plugins.Filesystemprovider.fileContentDiff.emit(p, l, [])", [logp, lines])
+        pg.wait_for_timeout(500)
+        if W > 2000:
+            names = pg.locator(".meter-name").all_inner_texts()
+            vals = pg.locator(".meter-val").all_inner_texts()
+            print("Meter:", list(zip(names, vals)))
+            assert names[0].endswith("Magnus") and names[1].endswith("Joscha") and len(names) == 2, names
+            assert vals[0].startswith("3.000") and vals[1].startswith("2.000"), vals  # Wolf zählt zu Joscha
+            pg.locator("[data-k=heal]").click(); pg.wait_for_timeout(200)
+            hv = pg.locator(".meter-val").all_inner_texts()
+            assert hv[0].startswith("3.000"), hv  # 10 x (400 - 100 Überheilung)
+            pg.locator("[data-k=dmg]").click(); pg.wait_for_timeout(200)
+            assert pg.locator(".talent").count() == 18
+            assert pg.locator(".bag-slot.filled").count() == 5
+            assert "Magnus" in pg.locator(".char-name").inner_text()
+            pg.screenshot(path=os.path.join(OUT, "widget_wide.png"))
         else:
-            continue
-        if pw > 0 and ph > 0:
-            d.rectangle([px, py, px + pw - 1, py + ph - 1], fill=col)
-    return img
-
-PHYS_W, PHYS_H = 2560, 1440
-on(evframe, "UI_SCALE_CHANGED")
-
-def nib(c):
-    return max(0, min(15, int(round(c / 17.0))))
-
-def is_magenta(p):
-    return p[0] > 230 and p[1] < 25 and p[2] > 230
-
-def decode_strip(img):  # Nachbau von XewCore.DecodeStrip
-    px = img.load()
-    if not is_magenta(px[1, 1]): return None
-    bs = next(x for x in range(1, img.width) if not is_magenta(px[x, 1]))
-    cy = bs // 2
-    gr = px[bs + bs // 2, cy]
-    assert nib(gr[0]) == 0 and nib(gr[1]) == 15 and nib(gr[2]) == 0
-    n = []
-    for b in range(19):
-        c = px[(b + 2) * bs + bs // 2, cy]
-        n += [nib(c[0]), nib(c[1]), nib(c[2])]
-    assert sum(n[:55]) % 256 == n[55] * 16 + n[56], "Prüfsumme"
-    pos = 0
-    def rd(k):
-        nonlocal pos
-        v = 0
-        for _ in range(k): v = v * 16 + n[pos]; pos += 1
-        return v
-    keys = [("ver", 1), ("seq", 2), ("flags", 1), ("map", 4), ("x", 4), ("y", 4), ("facing", 3), ("level", 2),
-            ("xp", 3), ("hp", 2), ("power", 2), ("money", 8), ("tok", 2), ("l", 4), ("t", 4), ("w", 4), ("h", 4)]
-    r = {k: rd(c) for k, c in keys}
-    r["bs"] = bs
-    return r
-
-# OnUpdate des Streifens auslösen
-strip = g.AscandirXEW_PixelStrip
-strip.scripts["OnUpdate"](strip, 0.2)
-img = render()
-img.crop((0, 0, 200, 20)).resize((800, 80), Image.NEAREST).save(os.path.join(OUT, "strip.png"))
-live = decode_strip(img.crop((0, 0, 200, 20)))
-assert live["map"] == 1431 and live["level"] == 42 and live["money"] == 1234567, live
-assert abs(live["x"] / 65534 - 0.4321) < 0.0001 and abs(live["y"] / 65534 - 0.6789) < 0.0001
-assert live["hp"] == 85 and live["power"] == 30 and live["xp"] == 300 and live["bs"] == 4
-print("Live-Streifen OK:", {k: live[k] for k in ("map", "x", "y", "facing", "level", "hp", "power", "money")})
-
-# --- Bildübertragung: /xew bilder
-g.SlashCmdList["ASCANDIRXEW"]("bilder")
-captured = {}
-for step in range(300):
-    strip.scripts["OnUpdate"](strip, 0.2)
-    shot = render()
-    l = decode_strip(shot.crop((0, 0, 200, 20)))
-    if l and (l["flags"] & 8) and l["tok"] not in captured:
-        captured[l["tok"]] = (shot.crop((l["l"], l["t"], l["l"] + l["w"], l["t"] + l["h"])), l["bs"])
-        captured[l["tok"]][0].save(os.path.join(OUT, "page%d.png" % l["tok"]))
-    if not g.StepTimer():
-        break
-
-def extract_cells(page, bs):  # Nachbau von XewCore.ExtractCells
-    px = page.load(); W, H = page.size
-    cells = []
-    y = 1
-    while y + bs <= H:
-        x = 1
-        while x + 7 * bs <= W:
-            if is_magenta(px[x, y]) and not is_magenta(px[x - 1, y]) and not is_magenta(px[x, y - 1]) \
-               and all(is_magenta(px[x + k, y]) for k in range(bs)) and not is_magenta(px[x + bs, y]):
-                cy = y + bs // 2
-                n = []
-                for b in range(6):
-                    c = px[x + (b + 1) * bs + bs // 2, cy]
-                    n += [nib(c[0]), nib(c[1]), nib(c[2])]
-                if sum(n[:16]) % 256 == n[16] * 16 + n[17]:
-                    v = lambda a, b: int("".join("%x" % d for d in n[a:b]), 16)
-                    cid, w, h = v(0, 8), v(8, 12), v(12, 16)
-                    if 0 < w and 0 < h and x + w <= W and y + bs + h <= H:
-                        cells.append((cid, w, h))
-                        x += 7 * bs
-                        continue
-            x += 1
-        y += 1
-    return cells
-
-def name_for(i):
-    if i >= 0xF2000000: r = i - 0xF2000000; return "talentbg-%d-%d" % (r // 16, r % 16)
-    if i >= 0xF1000000: return "portrait"
-    if i >= 0xE0000000: return "map-%d" % (i - 0xE0000000)
-    return "file-%d" % i
-
-names = []
-for tok, (page, bs) in sorted(captured.items()):
-    names += [name_for(c[0]) for c in extract_cells(page, bs)]
-print("Seiten:", len(captured), "Bilder:", len(names))
-expect = {"portrait", "map-1431", "talentbg-1-1", "talentbg-1-3", "file-134001", "file-135002", "file-132111"}
-missing = expect - set(names)
-assert not missing, missing
-assert not g.AscandirXEW_CapturePage.shown, "Seite muss danach verschwinden"
-print("Bildübertragung OK:", sorted(names)[:6], "...")
-print([p for p in g.PRINTS.values()][-2:])
+            for tab in ["Werte", "Talente", "Taschen", "Damage"]:
+                pg.locator(".wow-tab", has_text=tab).click(); pg.wait_for_timeout(200)
+                pg.screenshot(path=os.path.join(OUT, "widget_small_%s.png" % tab))
+        assert not errs, errs
+        pg.close()
+    b.close()
+srv.shutdown()
 print("ALLE TESTS BESTANDEN")
-
-# Testdaten für die Widget-Vorschau ablegen
-json.dump(data, open(os.path.join(OUT, "snapshot.json"), "w", encoding="utf-8"), ensure_ascii=False)

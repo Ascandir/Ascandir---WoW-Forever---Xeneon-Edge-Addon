@@ -177,6 +177,10 @@ C_Map = {
 C_MapExplorationInfo = { GetExploredMapTextures = function() return {} end }
 function SetPortraitTexture(tex) tex:SetColorTexture(0.5, 0.4, 0.3, 1) end
 function ReloadUI() RELOADED = true end
+LOGGING = false
+function LoggingCombat(v) if v ~= nil then LOGGING = v end return LOGGING end
+function SetCVar() end
+function date() return "120926_201500" end
 SlashCmdList = {}
 function StepTimer()
   local fn = table.remove(timers, 1)

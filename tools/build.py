@@ -1,4 +1,4 @@
-"""Baut die Download-Pakete in dist/: Addon-ZIP, Begleit-App-ZIP und das iCUE-Widget."""
+"""Baut die Download-Pakete in dist/: Addon-ZIP und das iCUE-Widget."""
 import os, re, shutil, subprocess, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,12 +22,6 @@ def add_tree(z, src, arc):
 # 1) Addon
 with zipfile.ZipFile(os.path.join(DIST, "Ascandir_XeneonEdge-Addon.zip"), "w", zipfile.ZIP_DEFLATED) as z:
     add_tree(z, os.path.join(ROOT, "addon/Ascandir_XeneonEdge"), "Ascandir_XeneonEdge")
-
-# 2) Begleit-App (mit Widget-Kopie für die Browser-Vorschau)
-with zipfile.ZipFile(os.path.join(DIST, "Ascandir_XeneonEdge-Begleit-App.zip"), "w", zipfile.ZIP_DEFLATED) as z:
-    for f in ["XeneonCompanion.ps1", "XewCore.cs", "Start.bat", "Autostart-einrichten.bat"]:
-        z.writestr("Ascandir Xeneon Edge/" + f, crlf(open(os.path.join(ROOT, "companion", f), "rb").read(), f))
-    add_tree(z, os.path.join(ROOT, "widget"), "Ascandir Xeneon Edge/widget")
 
 # 3) iCUE-Widget
 subprocess.run(["icuewidget", "package", "widget"], cwd=ROOT, check=True)

@@ -2,15 +2,19 @@
   "author": "Ascandir",
   "id": "com.ascandir.wowforever-xeneonedge",
   "name": "Ascandir WoW Forever",
-  "description": "Charakter mit 3D-Modell, Talente, Taschen, Quests und Live-Karte aus WoW Forever. Benötigt das Ingame-Addon und die Begleit-App.",
-  "version": "1.0.0",
+  "description": "Talente, Werte, Taschen und Live-Damage-Meter aus WoW Forever. Liest die Addon-Datei und das Kampflog direkt, ohne Zusatzprogramm.",
+  "version": "2.0.0",
   "preview_icon": "resources/icon.svg",
   "min_app_version": "5.45",
   "min_framework_version": "1.4.0",
   "os": [{ "platform": "windows" }],
   "supported_devices": [{ "type": "dashboard_lcd", "features": ["sensor-screen"] }],
   "interactive": true,
+  "required_plugins": ["widgetbuilder.filesystemprovider:FileSystem:1.0"],
   "permissions": [
-    { "type": "url", "domain": "localhost", "port": 47800 }
+    { "type": "folder", "path": "D:/Battle.net/Games/World of Warcraft" },
+    { "type": "folder", "path": "C:/Program Files (x86)/World of Warcraft" },
+    { "type": "url", "domain": "nether.wowhead.com" },
+    { "type": "url", "domain": "wow.zamimg.com" }
   ]
 }
