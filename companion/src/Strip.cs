@@ -13,7 +13,7 @@ namespace Ascandir.XeneonEdge
     {
         public const int DataBlocks = 59;           // 177 Nibbles
         public const int Records = 8;
-        public const int Width = 4 * (DataBlocks + 2) + 24;
+        public const int Width = 8 * (DataBlocks + 2) + 16;   // reicht bis Blockgröße 8
         public const long IdMap = 0xE0000000L, IdPortrait = 0xF1000000L, IdTalentBg = 0xF2000000L;
 
         public class Record { public int Kind, Sub, Slot, Extra; public long Value; }

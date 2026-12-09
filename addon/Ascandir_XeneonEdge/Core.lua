@@ -7,11 +7,18 @@ local safe = ns.safe
 local VERSION = "3.0.0"
 local PREFIX = "|cffd4af37Xeneon Edge:|r "
 local function say(msg) print(PREFIX .. msg) end
+ns.say = say
 
 local DEFAULTS = {
   pixel = true,        -- Live-Streifen oben links
   combatLog = true,    -- Kampflog fürs Damage-Meter einschalten
   autoMaps = true,     -- neue Zonenkarten automatisch übertragen
+  mapsInInstances = true,
+  advancedLog = true,  -- erweitertes Kampflog (Begleiter richtig zuordnen)
+  saveBank = true,
+  chat = true,         -- Hinweise im Chat
+  rate = 0.2,          -- Streifen-Aktualisierung in Sekunden
+  block = 4,           -- Blockgröße des Streifens in Pixeln
   capturedMaps = {},
   mapNames = {},
   bank = {},
@@ -46,6 +53,7 @@ local function buildSafe()
   local ok, err = pcall(build)
   if not ok and ns.debug then say("Fehler beim Sammeln: " .. tostring(err)) end
 end
+ns.Save = buildSafe
 
 local function schedule(delay)
   if pending then return end
@@ -62,9 +70,10 @@ end
 ------------------------------------------------------------------------
 local function startCombatLog()
   if not AscandirXEW_Settings.combatLog or not LoggingCombat then return end
-  pcall(SetCVar, "advancedCombatLogging", 1)
+  if AscandirXEW_Settings.advancedLog then pcall(SetCVar, "advancedCombatLogging", 1) end
   if not LoggingCombat() then pcall(LoggingCombat, true) end
 end
+ns.StartCombatLog = startCombatLog
 
 ------------------------------------------------------------------------
 -- Karten
@@ -79,9 +88,11 @@ local function captureMap(mapID, quiet)
   if not quiet then say("Übertrage Karte: " .. (Collect.MapName(mapID) or mapID)) end
   Capture.Run({ cell })
 end
+ns.CaptureMap = function() captureMap() end
 
 local function maybeAutoMap()
   if not AscandirXEW_Settings.autoMaps or Capture.IsRunning() or InCombatLockdown() then return end
+  if not AscandirXEW_Settings.mapsInInstances and IsInInstance and IsInInstance() then return end
   local mapID = safe(C_Map.GetBestMapForUnit, "player")
   if mapID and not AscandirXEW_Settings.capturedMaps[mapID] then captureMap(mapID, true) end
 end
@@ -122,6 +133,7 @@ local function scanSoon(what)
 end
 
 local function saveBank()
+  if not AscandirXEW_Settings.saveBank then return end
   local ok, bank = pcall(Collect.Bank)
   if ok and bank and #bank > 0 then
     AscandirXEW_Settings.bank[charKey()] = { time = time(), bags = bank }
@@ -138,6 +150,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
     loaded = true
   elseif event == "PLAYER_LOGIN" then
     Pixel.Create()
+    pcall(ns.Settings.Init)
     Records.ScanAll()
     -- Werte ändern sich auch ohne Ereignis (z. B. Buffs laufen aus): alle 2 Sekunden prüfen
     C_Timer.NewTicker(2, function() pcall(Records.ScanStats) end)
@@ -185,7 +198,9 @@ SLASH_ASCANDIRXEW1 = "/xew"
 SLASH_ASCANDIRXEW2 = "/xeneon"
 SlashCmdList.ASCANDIRXEW = function(msg)
   msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
-  if msg == "karte" or msg == "map" then
+  if msg == "" or msg == "optionen" or msg == "config" or msg == "einstellungen" then
+    ns.Settings.Open()
+  elseif msg == "karte" or msg == "map" then
     captureMap()
   elseif msg == "autokarte" then
     AscandirXEW_Settings.autoMaps = not AscandirXEW_Settings.autoMaps
@@ -210,6 +225,7 @@ SlashCmdList.ASCANDIRXEW = function(msg)
     say("Debug: " .. onOff(ns.debug))
   else
     say("Befehle:")
+    print("  |cffffd100/xew|r  - Einstellungen öffnen")
     print("  |cffffd100/xew karte|r  - Karte der aktuellen Zone ans Widget übertragen")
     print("  |cffffd100/xew autokarte|r  - neue Zonen automatisch übertragen: " .. onOff(AscandirXEW_Settings.autoMaps))
     print("  |cffffd100/xew pixel|r  - Live-Streifen oben links: " .. onOff(AscandirXEW_Settings.pixel ~= false))

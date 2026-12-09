@@ -201,7 +201,7 @@
     var l = store.live, html;
     if (!store.connected) html = '<span class="st bad">● Begleit-App nicht gestartet</span>';
     else if (!l || !l.wow) html = '<span class="st warn">● WoW läuft nicht</span>';
-    else if (!l.live) html = '<span class="st warn">● Kein Live-Signal (Streifen oben links verdeckt?)</span>';
+    else if (!l.live) html = '<span class="st warn">● Kein Live-Signal – Addon geladen? Im Spiel /xew, sonst Taskleisten-Symbol → Diagnose</span>';
     else html = '<span class="st ok">● Live</span>' + (l.live.combat ? '<span class="st bad">⚔ Kampf</span>' : "");
     if (bar.innerHTML !== html) bar.innerHTML = html;
   }

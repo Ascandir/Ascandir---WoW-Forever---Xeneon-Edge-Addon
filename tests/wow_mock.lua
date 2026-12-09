@@ -26,7 +26,10 @@ function print(...) local t = {} for i = 1, select("#", ...) do t[#t + 1] = tost
 ALL_FRAMES = {}
 local function region(kind, parent)
   local r = { kind = kind, parent = parent, points = {}, w = 0, h = 0, shown = true, children = {} }
-  function r:SetPoint(p, rel, rp, x, y) self.point = { p, rel, rp, x or 0, y or 0 } end
+  function r:SetPoint(p, rel, rp, x, y)
+    if type(rel) == "number" then rel, rp, x, y = nil, p, rel, rp end  -- Kurzform SetPoint(punkt, x, y)
+    self.point = { p, rel, rp, x or 0, y or 0 }
+  end
   function r:ClearAllPoints() self.point = nil end
   function r:SetSize(w, h) self.w, self.h = w, h end
   function r:SetAllPoints() self.all = true end
@@ -52,7 +55,11 @@ local function region(kind, parent)
   function r:SetScript(ev, fn) self.scripts = self.scripts or {} self.scripts[ev] = fn end
   function r:RegisterEvent(ev) self.events = self.events or {} self.events[ev] = true end
   function r:CreateTexture() local t = region("tex", self) ALL_FRAMES[#ALL_FRAMES + 1] = t return t end
-  return r
+  function r:CreateFontString() return region("font", self) end
+  -- alle übrigen Methoden (SetText, SetChecked, SetScrollChild …) tun nichts
+  return setmetatable(r, { __index = function(_, k)
+    if type(k) == "string" and k:match("^%u") then return function() end end
+  end })
 end
 function CreateFrame(_, name, parent)
   local f = region("frame", parent)
@@ -201,3 +208,7 @@ local skills = { { "Berufe", true }, { "Bergbau", false, false, 75, 0, 0, 150 },
 function GetNumSkillLines() return #skills end
 function GetSkillLineInfo(i) return unpack(skills[i]) end
 KEYRING_CONTAINER = -2
+
+Settings = { RegisterCanvasLayoutCategory = function(p, n) return { GetID = function() return 1 end } end,
+  RegisterAddOnCategory = function() end, OpenToCategory = function(id) SETTINGS_OPENED = id end }
+IsInInstance = function() return false end

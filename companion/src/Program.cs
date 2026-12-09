@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Ascandir")]
 [assembly: AssemblyProduct("Ascandir Xeneon Edge")]
 [assembly: AssemblyCopyright("Ascandir")]
-[assembly: AssemblyVersion("3.0.0.0")]
-[assembly: AssemblyFileVersion("3.0.0.0")]
+[assembly: AssemblyVersion("3.1.0.0")]
+[assembly: AssemblyFileVersion("3.1.0.0")]
 
 namespace Ascandir.XeneonEdge
 {
@@ -83,6 +83,7 @@ namespace Ascandir.XeneonEdge
                 new ToolStripMenuItem("WoW-Ordner wählen …", null, (s, e) => ChooseWow()),
                 new ToolStripMenuItem("Kartenordner öffnen", null, (s, e) => Open(core.MapDir)),
                 new ToolStripMenuItem("Protokoll öffnen", null, (s, e) => { if (File.Exists(core.LogFile)) Open(core.LogFile); }),
+                new ToolStripMenuItem("Diagnose erstellen", null, (s, e) => { try { Open(core.Diagnose()); } catch (Exception ex) { MessageBox.Show(ex.Message, Program.Name); } }),
                 autostart, new ToolStripSeparator(),
                 new ToolStripMenuItem("Beenden", null, (s, e) => { icon.Visible = false; ExitThread(); })
             });
@@ -100,7 +101,7 @@ namespace Ascandir.XeneonEdge
         void UpdateStatus()
         {
             stWow.Text = core.WowRunning ? "WoW: läuft" : "WoW: nicht gestartet";
-            stLive.Text = core.StripVisible ? "Live-Signal: empfangen" : "Live-Signal: –";
+            stLive.Text = core.StripVisible ? "Live-Signal: empfangen (" + core.CaptureMode + ")" : "Live-Signal: –";
             stData.Text = core.SnapshotJson != null
                 ? "Addon-Daten: " + new DateTime(1970, 1, 1).AddSeconds(core.SnapshotTime).ToLocalTime().ToString("dd.MM. HH:mm")
                 : (core.ForeverDir == null ? "WoW-Ordner nicht gefunden" : "Addon-Daten: noch keine");

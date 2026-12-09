@@ -29,6 +29,10 @@ ev = [fr for fr in g.ALL_FRAMES.values() if fr.scripts and fr.scripts["OnEvent"]
 on = ev.scripts["OnEvent"]
 on(ev, "ADDON_LOADED", "Ascandir_XeneonEdge"); on(ev, "PLAYER_LOGIN"); on(ev, "PLAYER_ENTERING_WORLD", True, False)
 strip = g.AscandirXEW_PixelStrip
+assert g.AscandirXEW_SettingsPanel, "Einstellungsfenster fehlt"
+g.SlashCmdList["ASCANDIRXEW"]("")
+assert g.SETTINGS_OPENED == 1, "/xew muss die Einstellungen öffnen"
+assert g.AscandirXEW_Settings.rate == 0.2 and g.AscandirXEW_Settings.block == 4
 
 def render(w=PHYS_W, h=PHYS_H):
     img = Image.new("RGB", (w, h), (40, 60, 80)); d = ImageDraw.Draw(img); unit = 768 / PHYS_H

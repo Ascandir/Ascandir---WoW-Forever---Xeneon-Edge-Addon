@@ -21,6 +21,7 @@ namespace Ascandir.XeneonEdge
         [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+        [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
     }
 
     public class LiveCore
@@ -72,6 +73,8 @@ namespace Ascandir.XeneonEdge
         public long SnapshotTime;
         public string CombatLogPath;
         public bool WowRunning, StripVisible;
+        public string CaptureMode = "Bildschirm";   // oder "Fenster" (PrintWindow, wenn WoW an der Bildschirmaufnahme vorbeizeichnet)
+        public string WowProcess = "";
         public DateTime LastLogLine = DateTime.MinValue;
         public readonly Config Config;
 
@@ -80,6 +83,9 @@ namespace Ascandir.XeneonEdge
         IntPtr wow = IntPtr.Zero;
         DateTime nextWowSearch = DateTime.MinValue, nextLocate = DateTime.MinValue, nextLogCheck = DateTime.MinValue, nextSvCheck = DateTime.MinValue;
         int lastCapToken = -1;
+        bool usePrintWindow;
+        DateTime lastGood = DateTime.MinValue, nextPwTry = DateTime.MinValue, nextGdiRetry = DateTime.MinValue;
+        Bitmap winBmp;
         Bitmap stripBmp;
         Graphics stripG;
         FileSystemWatcher svWatcher;
@@ -283,7 +289,7 @@ namespace Ascandir.XeneonEdge
                 {
                     var n = p.ProcessName.ToLowerInvariant();
                     if ((n.StartsWith("wow") || n.Contains("worldofwarcraft")) && p.MainWindowHandle != IntPtr.Zero)
-                    { wow = p.MainWindowHandle; break; }
+                    { wow = p.MainWindowHandle; WowProcess = p.ProcessName; break; }
                 }
                 catch { }
                 finally { p.Dispose(); }
@@ -303,17 +309,61 @@ namespace Ascandir.XeneonEdge
             return w > 0 && h > 0;
         }
 
+        // Fenster-Inhalt über PrintWindow (funktioniert auch, wenn WoW an der Bildschirmaufnahme vorbeizeichnet)
+        Bitmap GrabWindow(int w, int h)
+        {
+            if (winBmp == null || winBmp.Width != w || winBmp.Height != h)
+            {
+                if (winBmp != null) winBmp.Dispose();
+                winBmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+            }
+            using (var g = Graphics.FromImage(winBmp))
+            {
+                var hdc = g.GetHdc();
+                try { if (!Native.PrintWindow(wow, hdc, 3)) return null; }   // 1 = nur Inhalt, 2 = auch DirectX
+                finally { g.ReleaseHdc(hdc); }
+            }
+            return winBmp;
+        }
+
+        Strip.Frame TryGdi(int x, int y, int w, int h)
+        {
+            int sw = Math.Min(Strip.Width, w), sh = Math.Min(8, h);
+            if (stripBmp == null) { stripBmp = new Bitmap(Strip.Width, 8, PixelFormat.Format32bppArgb); stripG = Graphics.FromImage(stripBmp); }
+            try { stripG.CopyFromScreen(x, y, 0, 0, new Size(sw, sh), CopyPixelOperation.SourceCopy); }
+            catch { return null; }
+            return ProcessStrip(stripBmp, sw, sh);
+        }
+
+        Strip.Frame TryWindow(int w, int h)
+        {
+            Bitmap b;
+            try { b = GrabWindow(w, h); } catch { return null; }
+            if (b == null) return null;
+            return ProcessStrip(b, Math.Min(Strip.Width, w), Math.Min(8, h));
+        }
+
         void ReadStrip()
         {
             int x, y, w, h;
             if (!ClientArea(out x, out y, out w, out h)) { StripVisible = false; return; }
-            int sw = Math.Min(Strip.Width, w), sh = Math.Min(8, h);
-            if (stripBmp == null) { stripBmp = new Bitmap(Strip.Width, 8, PixelFormat.Format32bppArgb); stripG = Graphics.FromImage(stripBmp); }
-            try { stripG.CopyFromScreen(x, y, 0, 0, new Size(sw, sh), CopyPixelOperation.SourceCopy); }
-            catch { StripVisible = false; return; }
-            var frame = ProcessStrip(stripBmp, sw, sh);
+            var now = DateTime.UtcNow;
+            Strip.Frame frame = null;
+            if (!usePrintWindow || now >= nextGdiRetry)
+            {
+                frame = TryGdi(x, y, w, h);
+                if (frame != null && usePrintWindow) { usePrintWindow = false; CaptureMode = "Bildschirm"; Log("Aufnahme: Bildschirm"); }
+                if (usePrintWindow) nextGdiRetry = now.AddSeconds(15);
+            }
+            if (frame == null && (usePrintWindow || (now - lastGood).TotalSeconds > 2) && now >= nextPwTry)
+            {
+                frame = TryWindow(w, h);
+                if (frame != null && !usePrintWindow) { usePrintWindow = true; CaptureMode = "Fenster"; nextGdiRetry = now.AddSeconds(15); Log("Aufnahme: WoW-Fenster (PrintWindow)"); }
+                if (frame == null) nextPwTry = now.AddSeconds(1);
+            }
             if (frame == null) { StripVisible = false; return; }
             StripVisible = true;
+            lastGood = now;
             var c = frame.Core;
             if ((c.Flags & 8) != 0 && c.CapToken != lastCapToken && c.CapW > 0 && c.CapH > 0)
             {
@@ -321,9 +371,19 @@ namespace Ascandir.XeneonEdge
                 try
                 {
                     int cw = Math.Min(c.CapW, w - c.CapL), ch = Math.Min(c.CapH, h - c.CapT);
-                    using (var page = new Bitmap(cw, ch, PixelFormat.Format32bppArgb))
+                    Bitmap page;
+                    if (usePrintWindow)
                     {
+                        var full = GrabWindow(w, h);
+                        page = full.Clone(new Rectangle(c.CapL, c.CapT, cw, ch), PixelFormat.Format32bppArgb);
+                    }
+                    else
+                    {
+                        page = new Bitmap(cw, ch, PixelFormat.Format32bppArgb);
                         using (var g = Graphics.FromImage(page)) g.CopyFromScreen(x + c.CapL, y + c.CapT, 0, 0, new Size(cw, ch), CopyPixelOperation.SourceCopy);
+                    }
+                    using (page)
+                    {
                         var names = Strip.ExtractCells(page, c.BlockSize, MapDir);
                         Log("Bilder empfangen: " + string.Join(", ", names));
                         lock (State) State.Version++;
@@ -331,6 +391,49 @@ namespace Ascandir.XeneonEdge
                 }
                 catch (Exception e) { Log("Bildübertragung fehlgeschlagen: " + e.Message); }
             }
+        }
+
+        /// <summary>Speichert Bilder und Infos zur Fehlersuche und gibt den Ordner zurück.</summary>
+        public string Diagnose()
+        {
+            var dir = Path.Combine(DataDir, "diagnose");
+            Directory.CreateDirectory(dir);
+            var sb = new StringBuilder();
+            sb.AppendLine("Ascandir Xeneon Edge – Diagnose " + DateTime.Now);
+            sb.AppendLine("WoW-Ordner: " + (ForeverDir ?? "nicht gefunden"));
+            sb.AppendLine("Addon-Datei: " + (SvPath ?? "nicht gefunden"));
+            sb.AppendLine("WoW-Prozess: " + (wow == IntPtr.Zero ? "nicht gefunden" : WowProcess));
+            sb.AppendLine("Kampflog: " + (CombatLogPath ?? "–"));
+            int x, y, w, h;
+            if (wow != IntPtr.Zero && ClientArea(out x, out y, out w, out h))
+            {
+                sb.AppendLine("Fensterinhalt: " + x + "," + y + " " + w + "x" + h + (Native.IsIconic(wow) ? " (minimiert)" : ""));
+                try
+                {
+                    using (var b = new Bitmap(400, 40, PixelFormat.Format32bppArgb))
+                    {
+                        using (var g = Graphics.FromImage(b)) g.CopyFromScreen(x, y, 0, 0, new Size(400, 40), CopyPixelOperation.SourceCopy);
+                        b.Save(Path.Combine(dir, "streifen_bildschirm.png"), ImageFormat.Png);
+                        sb.AppendLine("Bildschirm-Aufnahme lesbar: " + (Strip.Decode(b, Math.Min(Strip.Width, 400), 8) != null));
+                    }
+                }
+                catch (Exception e) { sb.AppendLine("Bildschirm-Aufnahme: Fehler " + e.Message); }
+                try
+                {
+                    var full = GrabWindow(w, h);
+                    if (full != null)
+                    {
+                        using (var crop = full.Clone(new Rectangle(0, 0, Math.Min(400, w), Math.Min(40, h)), PixelFormat.Format32bppArgb))
+                            crop.Save(Path.Combine(dir, "streifen_fenster.png"), ImageFormat.Png);
+                        sb.AppendLine("Fenster-Aufnahme lesbar: " + (Strip.Decode(full, Math.Min(Strip.Width, w), Math.Min(8, h)) != null));
+                    }
+                    else sb.AppendLine("Fenster-Aufnahme: nicht möglich");
+                }
+                catch (Exception e) { sb.AppendLine("Fenster-Aufnahme: Fehler " + e.Message); }
+            }
+            sb.AppendLine("Aufnahmeweg: " + CaptureMode + ", Live-Signal: " + (StripVisible ? "ja" : "nein"));
+            File.WriteAllText(Path.Combine(dir, "info.txt"), sb.ToString(), Encoding.UTF8);
+            return dir;
         }
 
         /// <summary>Dekodiert einen Streifen und übernimmt die Daten (auch für Tests).</summary>

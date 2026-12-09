@@ -11,7 +11,7 @@ ns.Capture = Capture
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local safe = ns.safe
 
-local B = 4             -- Blockgröße des Farbcodes (Bildschirmpixel)
+local B = 4             -- Blockgröße des Farbcodes (Bildschirmpixel), folgt der Streifengröße
 local STRIP_BLOCKS = 7  -- 1 Erkennungsblock + 6 Datenblöcke (18 Nibbles)
 local LOAD_DELAY = 0.6  -- Zeit zum Laden der Texturen
 local HOLD_TIME = 0.7   -- so lange bleibt eine Seite für die Aufnahme stehen
@@ -252,7 +252,7 @@ local function finish(msg)
   queue = nil
   Capture.signal = nil
   if page then releaseAll() page:Hide() end
-  if msg then print("|cffd4af37Xeneon Edge:|r " .. msg) end
+  if msg and AscandirXEW_Settings.chat ~= false then print("|cffd4af37Xeneon Edge:|r " .. msg) end
 end
 
 local function runNext(pages, index)
@@ -273,6 +273,7 @@ local function runNext(pages, index)
 end
 
 function Capture.Run(cells)
+  B = ns.Pixel.BLOCK or 4
   if running then print("|cffd4af37Xeneon Edge:|r Übertragung läuft bereits.") return end
   if InCombatLockdown() then print("|cffd4af37Xeneon Edge:|r Nicht im Kampf.") return end
   if not cells or #cells == 0 then print("|cffd4af37Xeneon Edge:|r Nichts zu übertragen.") return end

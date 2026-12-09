@@ -33,6 +33,7 @@ end
 local function layout()
   if not frame then return end
   local unit = Pixel.Unit()
+  Pixel.BLOCK = (AscandirXEW_Settings and AscandirXEW_Settings.block) or 4
   local bs = Pixel.BLOCK * unit
   frame:ClearAllPoints()
   frame:SetPoint("TOPLEFT", nil, "TOPLEFT", 0, 0)
@@ -160,7 +161,7 @@ end
 
 local function onUpdate(_, dt)
   elapsed = elapsed + dt
-  local interval = (ns.Capture and ns.Capture.signal) and 0.1 or 0.2
+  local interval = (ns.Capture and ns.Capture.signal) and 0.1 or ((AscandirXEW_Settings and AscandirXEW_Settings.rate) or 0.2)
   if elapsed < interval then return end
   elapsed = 0
   local ok, err = pcall(encode)
