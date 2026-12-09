@@ -2,7 +2,7 @@
 ## Title: Ascandir - Xeneon Edge
 ## Notes: Schickt Ausrüstung, Werte, Taschen, Position und Kampflog an das Xeneon-Edge-Widget (über die Begleit-App).
 ## Author: Ascandir
-## Version: 3.0.0
+## Version: 3.0.1
 ## SavedVariables: AscandirXEW_JSON, AscandirXEW_Settings
 
 Json.lua

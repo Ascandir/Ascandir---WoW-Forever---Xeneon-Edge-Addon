@@ -67,9 +67,9 @@ def build_widget(name):
         shutil.copy(os.path.join(W, "shared", "model.js"), os.path.join(out, "shared", "model.js"))
         shutil.copytree(os.path.join(W, "shared", "vendor"), os.path.join(out, "shared", "vendor"))
     for f in os.listdir(src):
-        if f != "widget.json": shutil.copy(os.path.join(src, f), os.path.join(out, f))
-    shutil.copy(os.path.join(ROOT, "tools", "icon.svg"), os.path.join(out, "resources", "icon.svg"))
-    preview(os.path.join(out, "resources", "preview.png"), meta["name"].replace("WoW Forever - ", ""))
+        if f not in ("widget.json", "icon.svg"): shutil.copy(os.path.join(src, f), os.path.join(out, f))
+    shutil.copy(os.path.join(src, "icon.svg"), os.path.join(out, "resources", "icon.svg"))
+    preview(os.path.join(out, "resources", "preview.png"), meta["name"].replace(" (WoW)", ""))
     props = "\n".join('  <meta name="x-icue-property" content="%s" data-label="tr(\'%s\')" data-type="%s" data-default="%s" />' % (p[0], p[1], p[2], p[3]) for p in meta["props"])
     names = ", ".join('"%s"' % n for n in ["uiScale"] + [p[0] for p in meta["props"]])
     html = HEAD.format(title=meta["title"], css="\n".join('  <link rel="stylesheet" href="%s" />' % c for c in meta["css"]),
@@ -92,7 +92,7 @@ def build_widget(name):
     for f in glob.glob(os.path.join(BUILD, "widgets", "*.icuewidget")) + glob.glob(os.path.join(ROOT, "*.icuewidget")): os.remove(f)
     subprocess.run(["icuewidget", "package", out], cwd=os.path.join(BUILD, "widgets"), capture_output=True, check=True)
     pk = glob.glob(os.path.join(BUILD, "widgets", "*.icuewidget")) + glob.glob(os.path.join(ROOT, "*.icuewidget"))
-    target = os.path.join(DIST, "widgets", "Ascandir %s.icuewidget" % meta["name"].replace("WoW Forever - ", "WoW - "))
+    target = os.path.join(DIST, "widgets", "%s.icuewidget" % meta["name"])
     os.makedirs(os.path.dirname(target), exist_ok=True)
     shutil.move(pk[0], target)
     return target

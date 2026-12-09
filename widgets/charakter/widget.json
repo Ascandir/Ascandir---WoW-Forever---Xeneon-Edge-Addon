@@ -1,12 +1,12 @@
 {
  "id": "com.ascandir.wowforever.charakter",
- "name": "WoW Forever - Charakter",
- "title": "WoW Forever - Charakter",
+ "name": "Charakter (WoW)",
+ "title": "Charakter (WoW)",
  "description": "Charakterfenster aus WoW Forever: 3D-Charakter zum Drehen, Ausrüstung mit Gegenstandsstufe, Werte, Ruf, Fertigkeiten und Währungen – live.",
  "translations": {
   "Text size": "Textgröße",
   "Rotate character": "Charakter drehen",
-  "WoW Forever - Charakter": "WoW Forever - Charakter"
+  "Charakter (WoW)": "Charakter (WoW)"
  },
  "css": [
   "charakter.css"
