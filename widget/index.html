@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tr('Ascandir WoW Forever')</title>
+  <link rel="icon" href="resources/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles/main.css" />
+  <meta name="x-icue-widget-preview" content="resources/preview.png" />
+  <meta name="x-icue-property" content="uiScale" data-label="tr('Text size')" data-type="slider" data-default="100" data-min="70" data-max="140" data-step="5" data-unit-label="'%'" />
+  <meta name="x-icue-property" content="showModel" data-label="tr('3D character')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="autoRotate" data-label="tr('Rotate character')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="splitMap" data-label="tr('Map always visible')" data-type="switch" data-default="true" />
+  <script id="x-icue-groups" type="application/json">
+[
+  { "title": "tr('Ascandir WoW Forever')", "properties": ["uiScale", "showModel", "autoRotate", "splitMap"] }
+]
+  </script>
+</head>
+<body>
+  <div id="app">
+    <section id="mapPane" class="frame"></section>
+    <section id="mainPane" class="frame">
+      <nav id="tabs"></nav>
+      <div id="tabBody"></div>
+    </section>
+  </div>
+  <div id="statusBar"></div>
+  <div id="tooltip" class="wow-tooltip" hidden="hidden"></div>
+
+  <script src="scripts/vendor/jquery.min.js"></script>
+  <script src="scripts/data.js"></script>
+  <script src="scripts/model.js"></script>
+  <script src="scripts/views.js"></script>
+  <script src="scripts/app.js"></script>
+  <script>
+    icueEvents = {
+      onICUEInitialized: function () { XewApp.applySettings(); },
+      onDataUpdated: function () { XewApp.applySettings(); }
+    };
+    if (typeof iCUE_initialized !== "undefined" && iCUE_initialized) {
+      XewApp.applySettings();
+    }
+  </script>
+</body>
+</html>

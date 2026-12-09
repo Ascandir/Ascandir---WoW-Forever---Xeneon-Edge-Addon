@@ -1,0 +1,23 @@
+# Veröffentlicht das Ingame-Addon auf CurseForge, sobald ein Versions-Tag (z. B. v1.0.1) gepusht wird.
+# Einmalig nötig (siehe README): Secret CF_API_KEY und Variable CF_PROJECT_ID im GitHub-Repo anlegen.
+name: CurseForge
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Paket bauen und hochladen
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -p ${{ vars.CF_PROJECT_ID }}

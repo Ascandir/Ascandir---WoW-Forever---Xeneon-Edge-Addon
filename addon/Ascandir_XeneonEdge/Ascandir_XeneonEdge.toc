@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Ascandir - Xeneon Edge
+## Notes: Schickt Charakter, Taschen, Talente, Quests und deine Live-Position an das Xeneon-Edge-Widget.
+## Author: Ascandir
+## Version: 1.0.0
+## SavedVariables: AscandirXEW_JSON, AscandirXEW_Settings
+
+Json.lua
+Collect.lua
+Pixel.lua
+Capture.lua
+Core.lua

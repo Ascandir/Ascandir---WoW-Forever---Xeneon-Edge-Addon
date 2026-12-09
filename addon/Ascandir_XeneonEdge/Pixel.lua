@@ -1,0 +1,181 @@
+-- Ascandir - Xeneon Edge: Live-Daten als winziger Farbstreifen oben links.
+-- Die Begleit-App liest diesen Streifen per Bildschirmaufnahme und dekodiert ihn.
+-- Der Streifen hängt an keinem anderen Frame (auch nicht an UIParent), damit FlareUI,
+-- OpenMap & Co. ihn nicht verschieben und Alt+Z ihn nicht ausblendet.
+local ADDON, ns = ...
+
+local Pixel = {}
+ns.Pixel = Pixel
+
+local floor, max, min = math.floor, math.max, math.min
+local safe, plain = ns.safe, ns.plain
+
+Pixel.BLOCK = 4           -- Kantenlänge eines Farbblocks in echten Bildschirmpixeln
+local DATA_BLOCKS = 19    -- 19 Blöcke x 3 Nibbles = 57 Nibbles
+local TOTAL_BLOCKS = DATA_BLOCKS + 2
+
+local frame, textures
+local seq = 0
+local elapsed = 0
+
+-- Umrechnung: Bildschirmpixel -> UI-Einheiten eines Frames ohne Eltern (Skalierung 1)
+function Pixel.Unit()
+  local _, physH = GetPhysicalScreenSize()
+  if not physH or physH <= 0 then physH = 1080 end
+  return 768 / physH
+end
+
+local function setBlock(i, r, g, b)
+  textures[i]:SetColorTexture(r / 15, g / 15, b / 15, 1)
+end
+
+local function layout()
+  if not frame then return end
+  local unit = Pixel.Unit()
+  local bs = Pixel.BLOCK * unit
+  frame:ClearAllPoints()
+  frame:SetPoint("TOPLEFT", nil, "TOPLEFT", 0, 0)
+  frame:SetSize(bs * TOTAL_BLOCKS, bs)
+  for i = 1, TOTAL_BLOCKS do
+    local t = textures[i]
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", frame, "TOPLEFT", (i - 1) * bs, 0)
+    t:SetSize(bs, bs)
+  end
+end
+Pixel.Layout = layout
+
+-- Nibble-Puffer
+local nibbles = {}
+local function push(value, count)
+  value = floor(value or 0)
+  local maxv = 16 ^ count - 1
+  if value < 0 then value = 0 end
+  if value > maxv then value = maxv end
+  for i = count - 1, 0, -1 do
+    local d = floor(value / (16 ^ i)) % 16
+    nibbles[#nibbles + 1] = d
+  end
+end
+
+local function percent(cur, mx)
+  local ok, v = pcall(function()
+    cur, mx = plain(cur), plain(mx)
+    if not cur or not mx or mx <= 0 then return 255 end
+    return floor(cur / mx * 100 + 0.5)
+  end)
+  if ok and v then return v end
+  return 255
+end
+
+local function gather()
+  local d = {}
+  d.combat = InCombatLockdown() and 1 or 0
+  d.dead = (UnitIsDeadOrGhost("player") and 1) or 0
+  d.dirty = ns.dirty and 1 or 0
+  local cap = ns.Capture and ns.Capture.signal
+  d.capture = cap and 1 or 0
+
+  local mapID = safe(C_Map.GetBestMapForUnit, "player")
+  d.map, d.x, d.y = 65535, 65535, 65535
+  if cap and cap.mapOverride then mapID = cap.mapOverride end
+  mapID = plain(mapID)
+  if type(mapID) == "number" then
+    d.map = mapID
+    local pos = safe(C_Map.GetPlayerMapPosition, mapID, "player")
+    if pos then
+      local x, y = safe(pos.GetXY, pos)
+      x, y = plain(x), plain(y)
+      if type(x) == "number" and type(y) == "number" then
+        d.x = floor(max(0, min(1, x)) * 65534 + 0.5)
+        d.y = floor(max(0, min(1, y)) * 65534 + 0.5)
+      end
+    end
+  end
+  local facing = plain(safe(GetPlayerFacing))
+  if type(facing) == "number" then
+    d.facing = floor((facing % (2 * math.pi)) / (2 * math.pi) * 4094 + 0.5)
+  else
+    d.facing = 4095
+  end
+  d.level = plain(UnitLevel("player")) or 0
+  local xp, xpMax = plain(safe(UnitXP, "player")), plain(safe(UnitXPMax, "player"))
+  if type(xp) == "number" and type(xpMax) == "number" and xpMax > 0 then
+    d.xp = floor(xp / xpMax * 1000 + 0.5)
+  else
+    d.xp = 4095
+  end
+  d.hp = percent(safe(UnitHealth, "player"), safe(UnitHealthMax, "player"))
+  d.power = percent(safe(UnitPower, "player"), safe(UnitPowerMax, "player"))
+  d.money = plain(safe(GetMoney)) or 0
+  if cap then
+    d.capToken, d.capL, d.capT, d.capW, d.capH = cap.token, cap.l, cap.t, cap.w, cap.h
+  end
+  return d
+end
+
+local function encode()
+  wipe(nibbles)
+  local d = gather()
+  seq = (seq + 1) % 256
+  push(1, 1)                                                -- Formatversion
+  push(seq, 2)
+  push(d.combat + d.dead * 2 + d.dirty * 4 + d.capture * 8, 1)
+  push(d.map, 4)
+  push(d.x, 4)
+  push(d.y, 4)
+  push(d.facing, 3)
+  push(d.level, 2)
+  push(d.xp, 3)
+  push(d.hp, 2)
+  push(d.power, 2)
+  push(d.money, 8)
+  push(d.capToken or 0, 2)
+  push(d.capL or 0, 4)
+  push(d.capT or 0, 4)
+  push(d.capW or 0, 4)
+  push(d.capH or 0, 4)
+  push(0, 1)                                                -- Füllung
+  local sum = 0
+  for i = 1, #nibbles do sum = sum + nibbles[i] end
+  push(sum % 256, 2)                                        -- Prüfsumme
+
+  setBlock(1, 15, 0, 15)                                    -- Erkennungsmuster
+  setBlock(2, 0, 15, 0)
+  for b = 0, DATA_BLOCKS - 1 do
+    local n = b * 3
+    setBlock(b + 3, nibbles[n + 1] or 0, nibbles[n + 2] or 0, nibbles[n + 3] or 0)
+  end
+end
+
+local function onUpdate(_, dt)
+  elapsed = elapsed + dt
+  local interval = (ns.Capture and ns.Capture.signal) and 0.05 or 0.1
+  if elapsed < interval then return end
+  elapsed = 0
+  local ok, err = pcall(encode)
+  if not ok and ns.debug then print("|cffff6060XEW Pixel:|r", err) end
+end
+
+function Pixel.Create()
+  if frame then return end
+  frame = CreateFrame("Frame", "AscandirXEW_PixelStrip", nil)
+  frame:SetFrameStrata("TOOLTIP")
+  frame:SetFrameLevel(9999)
+  frame:SetIgnoreParentScale(true)
+  frame:SetIgnoreParentAlpha(true)
+  frame:EnableMouse(false)
+  textures = {}
+  for i = 1, TOTAL_BLOCKS do
+    local t = frame:CreateTexture(nil, "OVERLAY", nil, 7)
+    if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) t:SetTexelSnappingBias(0) end
+    textures[i] = t
+  end
+  layout()
+  frame:SetScript("OnUpdate", onUpdate)
+  frame:SetShown(AscandirXEW_Settings.pixel ~= false)
+end
+
+function Pixel.SetShown(shown)
+  if frame then frame:SetShown(shown) end
+end

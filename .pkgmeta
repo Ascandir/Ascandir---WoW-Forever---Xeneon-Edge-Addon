@@ -1,0 +1,13 @@
+# CurseForge-Paket: nur das Ingame-Addon (Widget und Begleit-App gehören nicht hinein)
+package-as: Ascandir_XeneonEdge
+
+move-folders:
+  Ascandir_XeneonEdge/addon/Ascandir_XeneonEdge: Ascandir_XeneonEdge
+
+ignore:
+  - widget
+  - companion
+  - tests
+  - tools
+  - dist
+  - README.md

@@ -1,0 +1,16 @@
+{
+  "author": "Ascandir",
+  "id": "com.ascandir.wowforever-xeneonedge",
+  "name": "Ascandir WoW Forever",
+  "description": "Charakter mit 3D-Modell, Talente, Taschen, Quests und Live-Karte aus WoW Forever. Benötigt das Ingame-Addon und die Begleit-App.",
+  "version": "1.0.0",
+  "preview_icon": "resources/icon.svg",
+  "min_app_version": "5.45",
+  "min_framework_version": "1.4.0",
+  "os": [{ "platform": "windows" }],
+  "supported_devices": [{ "type": "dashboard_lcd", "features": ["sensor-screen"] }],
+  "interactive": true,
+  "permissions": [
+    { "type": "url", "domain": "localhost", "port": 47800 }
+  ]
+}
