@@ -195,7 +195,7 @@ namespace Ascandir.XeneonEdge
                     if (WowRunning)
                     {
                         ReadStrip();
-                        sleep = (State.Core.Flags & 8) != 0 ? 60 : 120;
+                        sleep = (State.Core.Flags & 8) != 0 ? 40 : 50;
                     }
                     if (now >= nextLogCheck) { nextLogCheck = now.AddMilliseconds(WowRunning ? 500 : 5000); TailCombatLog(); }
                     if (svDirty || now >= nextSvCheck) { svDirty = false; nextSvCheck = now.AddSeconds(30); LoadSnapshot(); }

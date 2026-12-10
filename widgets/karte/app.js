@@ -113,10 +113,33 @@
   }
   function mapImage(id) { return image(X.imageUrl("map-" + id)); }
 
-  function pos() {
+  function rawPos() {
     var l = S.live && S.live.live;
     if (l && l.map != null) return { map: l.map, x: l.x, y: l.y, facing: l.facing, live: true };
     return null;
+  }
+
+  // Weiche Bewegung: Pfeil und Ansicht gleiten zwischen zwei Live-Werten (60 Bilder/s statt Sprüngen)
+  var shown = null, lastT = 0;
+  function pos() {
+    var t = rawPos(), now = performance.now(), dt = Math.min(0.1, (now - (lastT || now)) / 1000);
+    lastT = now;
+    if (!t || t.x == null) { shown = t; return t; }
+    if (!shown || shown.map !== t.map || shown.x == null || Math.abs(shown.x - t.x) + Math.abs(shown.y - t.y) > 0.05) {
+      shown = { map: t.map, x: t.x, y: t.y, facing: t.facing, live: true };
+      return shown;
+    }
+    var k = 1 - Math.exp(-dt / 0.09);   // Zeitkonstante ~90 ms
+    shown.x += (t.x - shown.x) * k;
+    shown.y += (t.y - shown.y) * k;
+    if (t.facing != null) {
+      if (shown.facing == null) shown.facing = t.facing;
+      var d = ((t.facing - shown.facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      shown.facing += d * k;
+    }
+    if (Math.abs(shown.x - t.x) < 1e-5) shown.x = t.x;
+    if (Math.abs(shown.y - t.y) < 1e-5) shown.y = t.y;
+    return shown;
   }
 
   function mapName(id) {
@@ -160,6 +183,7 @@
   }
 
   function addTrail(p) {
+    p = rawPos() || p;
     if (p.x == null) return;
     var t = trail[p.map] || (trail[p.map] = []), last = t[t.length - 1];
     if (!last || Math.abs(last[0] - p.x) + Math.abs(last[1] - p.y) > 0.0015) { t.push([p.x, p.y]); if (t.length > 400) t.shift(); }
@@ -283,13 +307,19 @@
     return true;
   }
 
+  var imgKeyCache = { ref: null, key: "" };
+  function imgKey() {
+    if (imgKeyCache.ref !== S.images) { imgKeyCache.ref = S.images; imgKeyCache.key = JSON.stringify(S.images); }
+    return imgKeyCache.key;
+  }
+
   /* ---------------------------------------------------------------- Zeichnen */
   var lastDraw = "";
   function draw() {
     var dpr = window.devicePixelRatio || 1, cw = wrap.clientWidth, ch = wrap.clientHeight;
     var p = pos(), seam = seamless();
     var key = [cw, ch, seam, zoneZoom, view.scale, view.cx, view.cy, view.follow, p && p.map, p && p.x, p && p.y, p && p.facing,
-      JSON.stringify(S.images), S.snapshotTime, S.live && JSON.stringify(S.live.bounds)].join("|");
+      imgKey(), S.snapshotTime, S.live && S.live.v].join("|");
     if (key === lastDraw) return;
     lastDraw = key;
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
@@ -312,8 +342,8 @@
     seamBtns.forEach(function (b) { b.hidden = !drewSeam; });
   }
 
-  function loop() { try { draw(); } catch (e) { console.error(e); } setTimeout(function () { requestAnimationFrame(loop); }, 100); }
+  function loop() { try { draw(); } catch (e) { console.error(e); } requestAnimationFrame(loop); }
   window.XewApp = { applySettings: function () { X.setScale(X.setting("uiScale", 100)); lastDraw = ""; } };
-  X.start({ live: 300, images: true });
+  X.start({ live: 100, images: true });
   loop();
 })();

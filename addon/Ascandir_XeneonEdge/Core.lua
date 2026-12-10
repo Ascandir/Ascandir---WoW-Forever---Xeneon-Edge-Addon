@@ -4,7 +4,7 @@ local ADDON, ns = ...
 local Collect, Json, Pixel, Capture, Records = ns.Collect, ns.Json, ns.Pixel, ns.Capture, ns.Records
 local safe = ns.safe
 
-local VERSION = "3.6.0"
+local VERSION = "3.6.1"
 local PREFIX = "|cffd4af37Xeneon Edge:|r "
 local function say(msg) print(PREFIX .. msg) end
 ns.say = say

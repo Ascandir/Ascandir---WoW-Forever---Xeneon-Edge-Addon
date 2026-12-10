@@ -7,7 +7,7 @@ ns.Settings = Settings_
 local panel, category, statusText
 local widgets = {}
 
-local RATES = { { 0.5, "Sparsam" }, { 0.2, "Normal" }, { 0.1, "Schnell" } }
+local RATES = { { 0.5, "Sparsam" }, { 0.2, "Normal" }, { 0.1, "Schnell" }, { 0.05, "Sehr schnell" } }
 local BLOCKS = { { 3, "Klein" }, { 4, "Normal" }, { 6, "Groß" } }
 
 local function S() return AscandirXEW_Settings end
@@ -62,8 +62,8 @@ local function choice(parent, key, label, options, hint, y, onChange)
   local buttons = {}
   for i, o in ipairs(options) do
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(96, 22)
-    b:SetPoint("TOPLEFT", 220 + (i - 1) * 100, y)
+    b:SetSize(92, 22)
+    b:SetPoint("TOPLEFT", 180 + (i - 1) * 96, y)
     b:SetText(o[2])
     b:SetScript("OnClick", function()
       S()[key] = o[1]
@@ -127,7 +127,7 @@ local function build()
     "Der winzige Farbstreifen oben links überträgt Taschen, Ausrüstung, Werte, Ruf, Quests und Position an die Begleit-App. Ohne ihn bleiben diese Widgets leer.",
     y, function(v) ns.Pixel.SetShown(v) end)
   y = choice(c, "rate", "Aktualisierung", RATES,
-    "Sparsam: 2x pro Sekunde · Normal: 5x · Schnell: 10x. Wie oft der Streifen neue Daten zeigt.", y)
+    "Sparsam: 2x pro Sekunde · Normal: 5x · Schnell: 10x · Sehr schnell: 20x. Wie oft der Streifen neue Daten zeigt (Kartenposition, Taschen …).", y)
   y = choice(c, "block", "Streifengröße", BLOCKS,
     "Bekommt das Widget kein Live-Signal, stell auf „Groß“ (z. B. bei Bildschirm-Skalierung oder Filtern).", y,
     function() ns.Pixel.Layout() end)
