@@ -96,7 +96,8 @@ local function drawCode(x, y, id, w, h)
   for i = 1, #nib do sym[#sym + 1] = floor(nib[i] / 4); sym[#sym + 1] = nib[i] % 4 end
   for b = 0, 11 do
     local tt = getTexture()
-    tt:SetColorTexture((sym[b * 3 + 1] or 0) / 3, (sym[b * 3 + 2] or 0) / 3, (sym[b * 3 + 3] or 0) / 3, 1)
+    local L = ns.Pixel.LEVELS
+    tt:SetColorTexture(L[sym[b * 3 + 1] or 0], L[sym[b * 3 + 2] or 0], L[sym[b * 3 + 3] or 0], 1)
     place(tt, x + (b + 1) * B, y, B, B)
   end
 end

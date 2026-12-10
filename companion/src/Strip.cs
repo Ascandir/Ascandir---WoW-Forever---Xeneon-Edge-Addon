@@ -37,8 +37,15 @@ namespace Ascandir.XeneonEdge
             public bool Valid()
             {
                 for (int ch = 0; ch < 3; ch++)
-                    for (int l = 1; l < 4; l++) if (Level[ch, l] - Level[ch, l - 1] < 10) return false;
+                    for (int l = 1; l < 4; l++) if (Level[ch, l] - Level[ch, l - 1] < 6) return false;
                 return true;
+            }
+            public override string ToString()
+            {
+                var sb = new StringBuilder();
+                string[] n = { "R", "G", "B" };
+                for (int ch = 0; ch < 3; ch++) sb.Append(n[ch]).Append(' ').Append(Level[ch, 0]).Append('/').Append(Level[ch, 1]).Append('/').Append(Level[ch, 2]).Append('/').Append(Level[ch, 3]).Append("  ");
+                return sb.ToString().Trim();
             }
             /// <summary>Tabelle, die aufgenommene Farbwerte auf die ursprünglichen zurückrechnet.</summary>
             public byte[][] Lut()
@@ -49,15 +56,17 @@ namespace Ascandir.XeneonEdge
                     lut[ch] = new byte[256];
                     for (int v = 0; v < 256; v++)
                     {
+                        const double step = 0.12 * 255;   // Abstand der Stufen im Original
                         double o;
                         if (v <= Level[ch, 0]) o = 0;
-                        else if (v >= Level[ch, 3]) o = 255;
+                        else if (v >= Level[ch, 3])
+                            o = 3 * step + (v - Level[ch, 3]) * step / Math.Max(1, Level[ch, 3] - Level[ch, 2]);
                         else
                         {
                             int l = 0;
                             while (l < 2 && v > Level[ch, l + 1]) l++;
                             double t = (v - Level[ch, l]) / (double)Math.Max(1, Level[ch, l + 1] - Level[ch, l]);
-                            o = (l + t) * 85.0;
+                            o = (l + t) * step;
                         }
                         lut[ch][v] = (byte)Math.Max(0, Math.Min(255, Math.Round(o)));
                     }
@@ -108,19 +117,21 @@ namespace Ascandir.XeneonEdge
             return n == 0 ? 0 : sum / n;
         }
 
+        public static string LastInfo = "";
+
         public static Frame Decode(Bitmap bmp, int w, int h)
         {
-            if (h < 4 || w < 16) return null;
+            if (h < 4 || w < 16) { LastInfo = "Bereich zu klein"; return null; }
             var px = Pixels(bmp, w, h);
-            if (!IsMarker(px[1 * w + 1])) return null;
+            if (!IsMarker(px[1 * w + 1])) { LastInfo = "kein Streifen oben links (Pixel 1,1 nicht magenta)"; return null; }
             int bs = 0;
             for (int x = 1; x < w; x++) if (!IsMarker(px[1 * w + x])) { bs = x; break; }
-            if (bs < 2 || bs > 8 || Row * bs > w || Rows * bs > h) return null;
-            if (!IsGreen(px[(bs / 2) * w + bs + bs / 2])) return null;
+            if (bs < 2 || bs > 8 || Row * bs > w || Rows * bs > h) { LastInfo = "Blockgröße " + bs + " passt nicht"; return null; }
+            if (!IsGreen(px[(bs / 2) * w + bs + bs / 2])) { LastInfo = "Blockgröße " + bs + ", zweiter Erkennungsblock nicht grün"; return null; }
             Func<int, int, int> center = (k, ch) => Sample(px, w, h, (k % Row) * bs + bs / 2, (k / Row) * bs + bs / 2, bs, ch);
             var cal = new Calibration();
             for (int l = 0; l < 4; l++) for (int ch = 0; ch < 3; ch++) cal.Level[ch, l] = center(2 + l, ch);
-            if (!cal.Valid()) return null;
+            if (!cal.Valid()) { LastInfo = "Blockgröße " + bs + ", Graukeil nicht unterscheidbar: " + cal; return null; }
             var sym = new int[DataBlocks * 3];
             for (int b = 0; b < DataBlocks; b++)
                 for (int ch = 0; ch < 3; ch++) sym[b * 3 + ch] = cal.Symbol(ch, center(Header + b, ch));
@@ -128,9 +139,10 @@ namespace Ascandir.XeneonEdge
             for (int i = 0; i < Nibbles; i++) nib[i] = sym[i * 2] * 4 + sym[i * 2 + 1];
             int sum = 0;
             for (int i = 0; i < Nibbles - 2; i++) sum += nib[i];
-            if (sum % 256 != nib[Nibbles - 2] * 16 + nib[Nibbles - 1]) return null;
+            if (sum % 256 != nib[Nibbles - 2] * 16 + nib[Nibbles - 1]) { LastInfo = "Blockgröße " + bs + ", Prüfsumme falsch, Graukeil " + cal; return null; }
             int p = 0;
-            if (Read(nib, ref p, 1) != 4) return null;   // Formatversion
+            if (Read(nib, ref p, 1) != 4) { LastInfo = "andere Addon-Version (Formatversion " + nib[0] + ")"; return null; }
+            LastInfo = "ok, Blockgröße " + bs + ", Graukeil " + cal;
             var core = new LiveCore();
             core.Seq = (int)Read(nib, ref p, 2);
             core.Flags = (int)Read(nib, ref p, 1);

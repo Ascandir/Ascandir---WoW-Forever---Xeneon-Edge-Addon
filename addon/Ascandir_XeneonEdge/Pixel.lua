@@ -33,9 +33,15 @@ function Pixel.Unit()
   return 768 / physH
 end
 
--- Stufe 0-3 je Kanal
+-- Stufe 0-3 je Kanal. Nur der dunkle Bereich (0-36 %): HDR hellt die Aufnahme oft stark auf
+-- und schneidet helle Werte ab. Die Erkennungsblöcke (magenta, grün) bleiben voll hell.
+Pixel.LEVELS = { [0] = 0, 0.12, 0.24, 0.36 }
+local L = Pixel.LEVELS
 local function setBlock(i, r, g, b)
-  textures[i]:SetColorTexture(r / 3, g / 3, b / 3, 1)
+  textures[i]:SetColorTexture(L[r], L[g], L[b], 1)
+end
+local function setFull(i, r, g, b)
+  textures[i]:SetColorTexture(r, g, b, 1)
 end
 
 local function layout()
@@ -160,8 +166,8 @@ local function encode()
   for i = 1, #nibbles do sum = sum + nibbles[i] end
   push(sum % 256, 2)                                        -- Prüfsumme
 
-  setBlock(1, 3, 0, 3)                                      -- Erkennungsmuster
-  setBlock(2, 0, 3, 0)
+  setFull(1, 1, 0, 1)                                       -- Erkennungsmuster
+  setFull(2, 0, 1, 0)
   for l = 0, 3 do setBlock(3 + l, l, l, l) end              -- Graukeil zur Kalibrierung
   -- jedes Nibble in zwei 2-Bit-Stufen zerlegen
   local sym = {}
