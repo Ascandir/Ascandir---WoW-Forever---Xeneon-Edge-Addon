@@ -44,6 +44,7 @@ WoW lässt Addons nichts nach außen schicken und keine Dateien schreiben (auße
 | `/xew karte` | Karte der aktuellen Zone (neu) übertragen |
 | `/xew kontinent` | alle Zonen des Kontinents übertragen (für die nahtlose Karte, ca. 30 Sekunden) |
 | `/xew bild` | Charakterbild neu aufnehmen |
+| `/xew stopp` | laufende Bildübertragung abbrechen |
 | `/xew autokarte` | neue Zonen automatisch übertragen (an/aus, Standard: an) |
 | `/xew pixel` | Live-Streifen an/aus |
 | `/xew log` | Kampflog fürs Damage-Meter an/aus |

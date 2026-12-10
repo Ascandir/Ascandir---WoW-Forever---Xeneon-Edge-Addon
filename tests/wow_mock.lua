@@ -5,22 +5,38 @@ issecretvalue = function() return false end
 PHYS_W, PHYS_H = 2560, 1440
 function GetPhysicalScreenSize() return PHYS_W, PHYS_H end
 function InCombatLockdown() return false end
-function GetTime() return 0 end
 function time() return 1765300000 end
 function GetLocale() return "deDE" end
 
-local timers = {}
-C_Timer = { After = function(d, fn) timers[#timers + 1] = fn end, NewTicker = function() return {} end,
+-- Zeitgesteuerte Warteschlange mit virtueller Uhr (frühester Zeitpunkt zuerst, bei Gleichstand in Reihenfolge)
+local timers, NOW, SEQ = {}, 0, 0
+local function addTimer(d, fn)
+  SEQ = SEQ + 1
+  timers[#timers + 1] = { t = NOW + (d or 0), s = SEQ, fn = fn }
+end
+local function popTimer()
+  local bi = nil
+  for i, e in ipairs(timers) do
+    if not bi or e.t < timers[bi].t or (e.t == timers[bi].t and e.s < timers[bi].s) then bi = i end
+  end
+  if not bi then return nil end
+  local e = table.remove(timers, bi)
+  if e.t > NOW then NOW = e.t end
+  return e.fn
+end
+function GetTime() return NOW end
+C_Timer = { After = function(d, fn) addTimer(d, fn) end, NewTicker = function() return {} end,
   NewTimer = function(d, fn)
     local t = { cancelled = false }
     function t:Cancel() self.cancelled = true end
-    timers[#timers + 1] = function() if not t.cancelled then fn() end end
+    addTimer(d, function() if not t.cancelled then fn() end end)
     return t
   end }
 function RunTimers()
   local n = 0
-  while #timers > 0 and n < 500 do
-    local fn = table.remove(timers, 1)
+  while n < 500 do
+    local fn = popTimer()
+    if not fn then break end
     fn(); n = n + 1
   end
 end
@@ -208,7 +224,12 @@ C_Map = {
   GetMapArtLayers = function() return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end,
   GetMapArtLayerTextures = function() local t = {} for i = 1, 12 do t[i] = 700000 + i end return t end,
 }
-C_MapExplorationInfo = { GetExploredMapTextures = function() return {} end }
+-- wie im echten Spiel: nur Breite/Höhe, keine Kachelanzahl
+C_MapExplorationInfo = { GetExploredMapTextures = function(id)
+  if id ~= 1431 then return {} end
+  return { { textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 150, isShownByMouseOver = false,
+             fileDataIDs = { 800001, 800002, 800003, 800004 } } }
+end }
 function SetPortraitTexture(tex) tex:SetColorTexture(0.5, 0.4, 0.3, 1) end
 function ReloadUI() RELOADED = true end
 LOGGING = false
@@ -217,7 +238,7 @@ function SetCVar() end
 function date() return "120926_201500" end
 SlashCmdList = {}
 function StepTimer()
-  local fn = table.remove(timers, 1)
+  local fn = popTimer()
   if fn then fn() return true end
   return false
 end

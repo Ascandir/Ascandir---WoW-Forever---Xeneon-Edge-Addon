@@ -101,6 +101,17 @@ for step in range(400):
 assert page is not None, "Karte wurde nicht übertragen"
 assert len(seen) >= 3, "erwartet: Zonenkarte, Kontinentkarte, Charakterbilder (%d Seiten)" % len(seen)
 g.RunTimers()
+# ganzer Kontinent (erkundete Gebiete im echten Spiel-Format) muss bis zum Ende durchlaufen
+g.SlashCmdList["ASCANDIRXEW"]("kontinent")
+running = lua.eval("function(ns) return ns.Capture.IsRunning() end")
+assert running(ns), "Kontinent-Übertragung startet nicht"
+for _ in range(300):
+    if not running(ns) or not g.StepTimer(): break
+assert not running(ns), "Kontinent-Übertragung bleibt hängen"
+errs = lua.eval("function(ns) return ns.Capture.errors end")(ns)
+assert errs == 0, "Bildfehler: %s" % errs
+assert any("übertragen" in str(p_) for p_ in g.PRINTS.values()), list(g.PRINTS.values())[-5:]
+assert not g.AscandirXEW_CapturePage.shown, "Übertragungsfenster muss danach verschwinden"
 frames(90)
 print("Addon: %d Live-Datensätze, %d Streifen" % (lua.eval("function(ns) return ns.Records.Count() end")(ns), n))
 

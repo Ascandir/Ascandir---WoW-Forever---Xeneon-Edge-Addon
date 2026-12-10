@@ -185,14 +185,25 @@ local function drawMap(cell, x, y)
   if type(explored) == "table" then
     local TILE = 256
     for _, info in ipairs(explored) do
-      if not info.isShownByMouseOver and info.fileDataIDs then
+      if not info.isShownByMouseOver and info.fileDataIDs and info.textureWidth and info.textureHeight then
+        -- WoW liefert nur Breite/Höhe; die Kachelanzahl rechnet die Weltkarte selbst aus (je 256 px)
+        info = {
+          textureWidth = info.textureWidth, textureHeight = info.textureHeight,
+          offsetX = info.offsetX or 0, offsetY = info.offsetY or 0, fileDataIDs = info.fileDataIDs,
+          numTexturesWide = info.numTexturesWide or ceil(info.textureWidth / TILE),
+          numTexturesTall = info.numTexturesTall or ceil(info.textureHeight / TILE),
+        }
         local k = 1
         for j = 1, info.numTexturesTall do
           local th = (j < info.numTexturesTall) and TILE or (info.textureHeight - TILE * (info.numTexturesTall - 1))
-          local fileH = 2 ^ ceil(math.log(max(th, 1)) / math.log(2))
+          if th <= 0 then th = TILE end
+          local fileH = 16
+          while fileH < th do fileH = fileH * 2 end
           for i = 1, info.numTexturesWide do
             local tw = (i < info.numTexturesWide) and TILE or (info.textureWidth - TILE * (info.numTexturesWide - 1))
-            local fileW = 2 ^ ceil(math.log(max(tw, 1)) / math.log(2))
+            if tw <= 0 then tw = TILE end
+            local fileW = 16
+            while fileW < tw do fileW = fileW * 2 end
             local file = info.fileDataIDs[k]
             k = k + 1
             if file then
@@ -257,12 +268,18 @@ local function showPage(p)
   page:ClearAllPoints()
   page:SetPoint("TOPLEFT", nil, "TOPLEFT", left * u, -top * u)
   page:SetSize(pw * u, ph * u)
+  page:Show()
   for _, e in ipairs(p.cells) do
     local c = e.cell
-    drawCode(e.x, e.y, c.id, c.w, c.h)
-    c.draw(c, e.x, e.y + B)
+    local ok, err = pcall(function()
+      c.draw(c, e.x, e.y + B)
+      drawCode(e.x, e.y, c.id, c.w, c.h)   -- Code erst nach dem Bild: ohne Code ignoriert die App die Zelle
+    end)
+    if not ok then
+      Capture.errors = (Capture.errors or 0) + 1
+      if ns.debug then print("|cffd4af37Xeneon Edge:|r Bildfehler (" .. tostring(c.id) .. "): " .. tostring(err)) end
+    end
   end
-  page:Show()
   return left, top, pw, ph
 end
 
@@ -278,9 +295,18 @@ local function runNext(pages, index)
   if not running then return end
   if InCombatLockdown() then finish("Bildübertragung abgebrochen (Kampf).") return end
   local p = pages[index]
-  if not p then finish(("Bilder übertragen (%d Seite%s)."):format(#pages, #pages == 1 and "" or "n")) return end
+  if not p then
+    local e = Capture.errors or 0
+    finish(("Bilder übertragen (%d Seite%s)%s."):format(#pages, #pages == 1 and "" or "n", e > 0 and (", " .. e .. " übersprungen") or ""))
+    return
+  end
   Capture.signal = nil
-  local l, t, w, h = showPage(p)
+  local ok, l, t, w, h = pcall(showPage, p)
+  if not ok then
+    if ns.debug then print("|cffd4af37Xeneon Edge:|r Seitenfehler: " .. tostring(l)) end
+    C_Timer.After(0, function() runNext(pages, index + 1) end)
+    return
+  end
   C_Timer.After(loadDelay, function()
     if not running then return end
     tokenCounter = (tokenCounter % 255) + 1
@@ -302,7 +328,15 @@ function Capture.Run(cells, opts)
   end
   loadDelay = (opts and opts.loadDelay) or LOAD_DELAY
   running = true
-  runNext(pack(cells), 1)
+  Capture.errors = 0
+  local pages = pack(cells)
+  -- Sicherheitsnetz: nach spätestens (Seiten x 3 s + 10 s) ist Schluss, das Fenster verschwindet in jedem Fall
+  local runId = {}
+  Capture.runId = runId
+  C_Timer.After(#pages * (loadDelay + HOLD_TIME + 1.5) + 10, function()
+    if running and Capture.runId == runId then finish("Bildübertragung abgebrochen (Zeitüberschreitung).") end
+  end)
+  runNext(pages, 1)
 end
 
 ------------------------------------------------------------------------
@@ -399,3 +433,4 @@ function Capture.TalentBGCells(classID, trees)
 end
 
 function Capture.IsRunning() return running end
+function Capture.Stop() if running then finish("Bildübertragung abgebrochen.") end end

@@ -4,7 +4,7 @@ local ADDON, ns = ...
 local Collect, Json, Pixel, Capture, Records = ns.Collect, ns.Json, ns.Pixel, ns.Capture, ns.Records
 local safe = ns.safe
 
-local VERSION = "3.6.1"
+local VERSION = "3.6.2"
 local PREFIX = "|cffd4af37Xeneon Edge:|r "
 local function say(msg) print(PREFIX .. msg) end
 ns.say = say
@@ -274,6 +274,8 @@ SlashCmdList.ASCANDIRXEW = function(msg)
     captureMap()
   elseif msg == "kontinent" or msg == "welt" then
     captureContinent()
+  elseif msg == "stopp" or msg == "stop" then
+    Capture.Stop()
   elseif msg == "bild" or msg == "charakterbild" then
     captureModel(false)
   elseif msg == "autokarte" then
@@ -302,6 +304,7 @@ SlashCmdList.ASCANDIRXEW = function(msg)
     print("  |cffffd100/xew|r  - Einstellungen öffnen")
     print("  |cffffd100/xew karte|r  - Karte der aktuellen Zone ans Widget übertragen")
     print("  |cffffd100/xew kontinent|r  - alle Zonen des Kontinents übertragen (nahtlose Karte)")
+    print("  |cffffd100/xew stopp|r  - laufende Bildübertragung abbrechen")
     print("  |cffffd100/xew bild|r  - Charakterbild fürs Widget aufnehmen")
     print("  |cffffd100/xew autokarte|r  - neue Zonen automatisch übertragen: " .. onOff(AscandirXEW_Settings.autoMaps))
     print("  |cffffd100/xew pixel|r  - Live-Streifen oben links: " .. onOff(AscandirXEW_Settings.pixel ~= false))
