@@ -1,5 +1,5 @@
 /* Ascandir – WoW Forever: ein Widget für alle Ansichten.
- * Die Einstellung "Anzeige" (iCUE) wählt, welche Ansicht startet. Ändert sie sich, lädt das Widget neu.
+ * Die Einstellung "anzeige" (iCUE) wählt (nicht "view" – den Namen nutzt iCUE selbst), welche Ansicht startet. Ändert sie sich, lädt das Widget neu.
  * Für die Browser-Vorschau geht auch ?view=char|bags|map|damage|quests */
 (function () {
   "use strict";
@@ -9,7 +9,7 @@
   // Anzeige-Namen aus der iCUE-Einstellung -> interne Ansicht
   var NAMES = { "Charakter": "char", "Taschen": "bags", "Karte": "map", "Damage-Meter": "damage", "Quests": "quests" };
   function pick() {
-    var v = params.get("view") || String(XEW.setting("view", "Charakter"));
+    var v = params.get("view") || String(XEW.setting("anzeige", "Charakter"));
     return NAMES[v] || v;
   }
 

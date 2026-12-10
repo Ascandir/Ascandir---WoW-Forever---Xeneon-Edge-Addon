@@ -198,7 +198,7 @@ try:
                 pg.close()
         # wie in iCUE: Ansicht kommt aus der Widget-Einstellung "view"
         pg = b.new_page(viewport={"width": 840, "height": 696})
-        pg.add_init_script("window.view = 'Quests'; window.iCUE_initialized = true;")
+        pg.add_init_script("window.anzeige = 'Quests'; window.iCUE_initialized = true;")
         pg.goto("http://localhost:47800/widget/wow/index.html")
         pg.wait_for_timeout(1500)
         assert "Questlog" in pg.locator(".titlebar").inner_text(), pg.locator("#app").inner_text()[:200]
