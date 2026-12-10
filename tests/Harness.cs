@@ -18,12 +18,13 @@ namespace Ascandir.XeneonEdge
             var frames = Directory.GetFiles(a[1], "strip*.png");
             Array.Sort(frames);
             int ok = 0;
-            foreach (var f in frames) using (var b = new Bitmap(f)) if (core.ProcessStrip(b, b.Width, b.Height) != null) ok++;
+            Strip.Calibration cal = null;
+            foreach (var f in frames) using (var b = new Bitmap(f)) { var fr = core.ProcessStrip(b, b.Width, b.Height); if (fr != null) { ok++; cal = fr.Cal; } }
             core.TailCombatLog();
             Console.WriteLine("FRAMES " + ok + "/" + frames.Length + " SNAPSHOT " + (core.SnapshotJson != null) + " DIR " + core.ForeverDir);
             // Bildübertragungsseite (Karte) wie im Spiel ausschneiden
             if (a.Length > 2 && File.Exists(a[2]))
-                using (var page = new Bitmap(a[2])) Console.WriteLine("CELLS " + string.Join(",", Strip.ExtractCells(page, 4, core.MapDir)));
+                using (var page = new Bitmap(a[2])) Console.WriteLine("CELLS " + string.Join(",", Strip.ExtractCells(page, 4, cal, core.MapDir)));
             Console.Out.Flush();
             while (true) { Thread.Sleep(500); core.TailCombatLog(); }
         }

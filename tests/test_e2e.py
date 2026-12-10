@@ -48,12 +48,27 @@ def render(w=PHYS_W, h=PHYS_H):
         if pw > 0 and ph > 0: d.rectangle([px, py, px + pw - 1, py + ph - 1], fill=col)
     return img
 
+# HDR nachstellen: jeder Kanal anders verbogen (Gamma, Helligkeit, Anhebung) plus leichtes Rauschen
+import random
+random.seed(7)
+HDR = [(0.62, 0.78, 30), (0.75, 0.82, 22), (0.68, 0.74, 35)]
+LUTS = [[min(255, int(255 * ((v / 255) ** gm) * sc + off)) for v in range(256)] for gm, sc, off in HDR]
+def hdr(img):
+    r, g_, b = img.split()
+    out = Image.merge("RGB", (r.point(LUTS[0]), g_.point(LUTS[1]), b.point(LUTS[2])))
+    px = out.load()
+    for y in range(out.height):
+        for x in range(0, out.width, 3):
+            c = px[x, y]; d = random.randint(-3, 3)
+            px[x, y] = tuple(max(0, min(255, v + d)) for v in c)
+    return out
+
 n = 0
 def frames(count):
     global n
     for _ in range(count):
         strip.scripts["OnUpdate"](strip, 0.25)
-        render(300, 8).save(os.path.join(FRAMES, "strip%04d.png" % n)); n += 1
+        hdr(render(530, 18)).save(os.path.join(FRAMES, "strip%04d.png" % n)); n += 1
 
 # Kartenübertragung (automatisch beim Betreten der Zone) Schritt für Schritt
 page = None
@@ -62,7 +77,8 @@ for step in range(60):
     sig = lua.eval("function(ns) return ns.Capture.signal end")(ns)
     if sig and page is None:
         shot = render()
-        page = shot.crop((sig.l, sig.t, sig.l + sig.w, sig.t + sig.h)); page.save(os.path.join(OUT, "mappage.png"))
+        orig_page = shot.crop((sig.l, sig.t, sig.l + sig.w, sig.t + sig.h)); orig_page.save(os.path.join(OUT, "mappage_sdr.png"))
+        page = hdr(orig_page); page.save(os.path.join(OUT, "mappage.png"))
     if not g.StepTimer(): break
 assert page is not None, "Karte wurde nicht übertragen"
 g.RunTimers()
@@ -130,6 +146,15 @@ try:
         line += proc.stdout.readline()
     print("App:", line.strip().replace("\n", " | "))
     assert "FRAMES" in line and "SNAPSHOT True" in line and "map-1431" in line, line
+    got = Image.open(os.path.join(DATA, "karten", "map-1431.png")).convert("RGB")
+    ref = orig_page.convert("RGB")
+    # Kartenbild mit dem Original vergleichen: Farben müssen trotz HDR zurückgerechnet sein
+    from PIL import ImageChops, ImageStat
+    ref_crop = ref.crop((8, 12, 8 + got.size[0], 12 + got.size[1]))
+    err = ImageStat.Stat(ImageChops.difference(got, ref_crop)).mean
+    raw = ImageStat.Stat(ImageChops.difference(page.convert("RGB").crop((8, 12, 8 + got.size[0], 12 + got.size[1])), ref_crop)).mean
+    print("Kartenfarben: Abweichung ohne Korrektur %s, mit Korrektur %s" % ([round(v) for v in raw], [round(v) for v in err]))
+    assert max(err) < 8, err
     live = json.loads(urllib.request.urlopen("http://localhost:47800/live").read())
     assert live["ident"] == {"race": 1, "class": 1, "sex": 2}, live["ident"]
     assert live["equip"]["5"]["id"] == 10005 and live["equip"]["16"]["id"] == 10016 and live["equip"]["2"] is None

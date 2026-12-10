@@ -1,5 +1,8 @@
--- Ascandir - Xeneon Edge: Live-Daten als winziger Farbstreifen oben links (244 x 4 Pixel).
+-- Ascandir - Xeneon Edge: Live-Daten als winziger Farbstreifen oben links (256 x 8 Pixel, zwei Reihen).
 -- Die Begleit-App liest diesen Streifen per Bildschirmaufnahme und dekodiert ihn.
+-- HDR-fest: Jeder Farbkanal nutzt nur 4 Stufen, und der Streifen trägt diese 4 Stufen als Graukeil mit.
+-- Die App misst den Graukeil in jedem Bild und liest die Daten relativ dazu – egal wie HDR,
+-- Helligkeit oder Farbfilter die Farben verschieben.
 -- Der Streifen hängt an keinem anderen Frame (auch nicht an UIParent), damit FlareUI,
 -- OpenMap & Co. ihn nicht verschieben und Alt+Z ihn nicht ausblendet.
 local ADDON, ns = ...
@@ -12,8 +15,12 @@ local safe, plain = ns.safe, ns.plain
 
 Pixel.BLOCK = 4           -- Kantenlänge eines Farbblocks in echten Bildschirmpixeln
 local RECORDS = 8         -- Datensätze pro Streifen (je 15 Nibbles)
-local DATA_BLOCKS = 59    -- 54 Kern + 8 x 15 Datensätze + 1 Füllung + 2 Prüfsumme = 177 Nibbles
-local TOTAL_BLOCKS = DATA_BLOCKS + 2
+local NIBBLES = 177       -- 54 Kern + 8 x 15 Datensätze + 1 Füllung + 2 Prüfsumme
+local DATA_BLOCKS = 118   -- 177 Nibbles = 354 Stufen (je 2 Bit) = 118 Blöcke à 3 Kanäle
+local HEADER = 6          -- Erkennung (magenta, grün) + Graukeil (Stufe 0-3)
+local TOTAL_BLOCKS = HEADER + DATA_BLOCKS
+local ROW = 64            -- Blöcke pro Reihe
+Pixel.ROW, Pixel.HEADER = ROW, HEADER
 
 local frame, textures
 local seq = 0
@@ -26,8 +33,9 @@ function Pixel.Unit()
   return 768 / physH
 end
 
+-- Stufe 0-3 je Kanal
 local function setBlock(i, r, g, b)
-  textures[i]:SetColorTexture(r / 15, g / 15, b / 15, 1)
+  textures[i]:SetColorTexture(r / 3, g / 3, b / 3, 1)
 end
 
 local function layout()
@@ -37,11 +45,12 @@ local function layout()
   local bs = Pixel.BLOCK * unit
   frame:ClearAllPoints()
   frame:SetPoint("TOPLEFT", nil, "TOPLEFT", 0, 0)
-  frame:SetSize(bs * TOTAL_BLOCKS, bs)
+  local rows = math.ceil(TOTAL_BLOCKS / ROW)
+  frame:SetSize(bs * ROW, bs * rows)
   for i = 1, TOTAL_BLOCKS do
     local t = textures[i]
     t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", frame, "TOPLEFT", (i - 1) * bs, 0)
+    t:SetPoint("TOPLEFT", frame, "TOPLEFT", ((i - 1) % ROW) * bs, -floor((i - 1) / ROW) * bs)
     t:SetSize(bs, bs)
   end
 end
@@ -120,7 +129,7 @@ local function encode()
   wipe(nibbles)
   local d = gather()
   seq = (seq + 1) % 256
-  push(3, 1)                                                -- Formatversion
+  push(4, 1)                                                -- Formatversion
   push(seq, 2)
   push(d.combat + d.dead * 2 + d.dirty * 4 + d.capture * 8, 1)
   push(d.map, 4)
@@ -151,11 +160,19 @@ local function encode()
   for i = 1, #nibbles do sum = sum + nibbles[i] end
   push(sum % 256, 2)                                        -- Prüfsumme
 
-  setBlock(1, 15, 0, 15)                                    -- Erkennungsmuster
-  setBlock(2, 0, 15, 0)
+  setBlock(1, 3, 0, 3)                                      -- Erkennungsmuster
+  setBlock(2, 0, 3, 0)
+  for l = 0, 3 do setBlock(3 + l, l, l, l) end              -- Graukeil zur Kalibrierung
+  -- jedes Nibble in zwei 2-Bit-Stufen zerlegen
+  local sym = {}
+  for i = 1, NIBBLES do
+    local v = nibbles[i] or 0
+    sym[#sym + 1] = floor(v / 4)
+    sym[#sym + 1] = v % 4
+  end
   for b = 0, DATA_BLOCKS - 1 do
     local n = b * 3
-    setBlock(b + 3, nibbles[n + 1] or 0, nibbles[n + 2] or 0, nibbles[n + 3] or 0)
+    setBlock(HEADER + 1 + b, sym[n + 1] or 0, sym[n + 2] or 0, sym[n + 3] or 0)
   end
 end
 

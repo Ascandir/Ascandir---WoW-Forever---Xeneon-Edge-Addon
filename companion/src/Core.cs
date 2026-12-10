@@ -328,8 +328,8 @@ namespace Ascandir.XeneonEdge
 
         Strip.Frame TryGdi(int x, int y, int w, int h)
         {
-            int sw = Math.Min(Strip.Width, w), sh = Math.Min(8, h);
-            if (stripBmp == null) { stripBmp = new Bitmap(Strip.Width, 8, PixelFormat.Format32bppArgb); stripG = Graphics.FromImage(stripBmp); }
+            int sw = Math.Min(Strip.Width, w), sh = Math.Min(Strip.Height, h);
+            if (stripBmp == null) { stripBmp = new Bitmap(Strip.Width, Strip.Height, PixelFormat.Format32bppArgb); stripG = Graphics.FromImage(stripBmp); }
             try { stripG.CopyFromScreen(x, y, 0, 0, new Size(sw, sh), CopyPixelOperation.SourceCopy); }
             catch { return null; }
             return ProcessStrip(stripBmp, sw, sh);
@@ -340,7 +340,7 @@ namespace Ascandir.XeneonEdge
             Bitmap b;
             try { b = GrabWindow(w, h); } catch { return null; }
             if (b == null) return null;
-            return ProcessStrip(b, Math.Min(Strip.Width, w), Math.Min(8, h));
+            return ProcessStrip(b, Math.Min(Strip.Width, w), Math.Min(Strip.Height, h));
         }
 
         void ReadStrip()
@@ -384,7 +384,7 @@ namespace Ascandir.XeneonEdge
                     }
                     using (page)
                     {
-                        var names = Strip.ExtractCells(page, c.BlockSize, MapDir);
+                        var names = Strip.ExtractCells(page, c.BlockSize, frame.Cal, MapDir);
                         Log("Bilder empfangen: " + string.Join(", ", names));
                         lock (State) State.Version++;
                     }
@@ -410,11 +410,13 @@ namespace Ascandir.XeneonEdge
                 sb.AppendLine("Fensterinhalt: " + x + "," + y + " " + w + "x" + h + (Native.IsIconic(wow) ? " (minimiert)" : ""));
                 try
                 {
-                    using (var b = new Bitmap(400, 40, PixelFormat.Format32bppArgb))
+                    using (var b = new Bitmap(600, 40, PixelFormat.Format32bppArgb))
                     {
-                        using (var g = Graphics.FromImage(b)) g.CopyFromScreen(x, y, 0, 0, new Size(400, 40), CopyPixelOperation.SourceCopy);
+                        using (var g = Graphics.FromImage(b)) g.CopyFromScreen(x, y, 0, 0, new Size(600, 40), CopyPixelOperation.SourceCopy);
                         b.Save(Path.Combine(dir, "streifen_bildschirm.png"), ImageFormat.Png);
-                        sb.AppendLine("Bildschirm-Aufnahme lesbar: " + (Strip.Decode(b, Math.Min(Strip.Width, 400), 8) != null));
+                        var fr = Strip.Decode(b, Strip.Width, Strip.Height);
+                        sb.AppendLine("Bildschirm-Aufnahme lesbar: " + (fr != null));
+                        sb.AppendLine("Farbmessung (Pixel 1,1): " + b.GetPixel(1, 1) + "  Graukeil: " + b.GetPixel(10, 2) + " " + b.GetPixel(14, 2) + " " + b.GetPixel(18, 2) + " " + b.GetPixel(22, 2));
                     }
                 }
                 catch (Exception e) { sb.AppendLine("Bildschirm-Aufnahme: Fehler " + e.Message); }
@@ -423,9 +425,9 @@ namespace Ascandir.XeneonEdge
                     var full = GrabWindow(w, h);
                     if (full != null)
                     {
-                        using (var crop = full.Clone(new Rectangle(0, 0, Math.Min(400, w), Math.Min(40, h)), PixelFormat.Format32bppArgb))
+                        using (var crop = full.Clone(new Rectangle(0, 0, Math.Min(600, w), Math.Min(40, h)), PixelFormat.Format32bppArgb))
                             crop.Save(Path.Combine(dir, "streifen_fenster.png"), ImageFormat.Png);
-                        sb.AppendLine("Fenster-Aufnahme lesbar: " + (Strip.Decode(full, Math.Min(Strip.Width, w), Math.Min(8, h)) != null));
+                        sb.AppendLine("Fenster-Aufnahme lesbar: " + (Strip.Decode(full, Math.Min(Strip.Width, w), Math.Min(Strip.Height, h)) != null));
                     }
                     else sb.AppendLine("Fenster-Aufnahme: nicht möglich");
                 }

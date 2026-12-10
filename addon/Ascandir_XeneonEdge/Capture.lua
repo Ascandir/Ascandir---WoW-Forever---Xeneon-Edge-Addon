@@ -12,7 +12,7 @@ local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local safe = ns.safe
 
 local B = 4             -- Blockgröße des Farbcodes (Bildschirmpixel), folgt der Streifengröße
-local STRIP_BLOCKS = 7  -- 1 Erkennungsblock + 6 Datenblöcke (18 Nibbles)
+local STRIP_BLOCKS = 13 -- 1 Erkennungsblock + 12 Datenblöcke (18 Nibbles = 36 Stufen à 2 Bit)
 local LOAD_DELAY = 0.6  -- Zeit zum Laden der Texturen
 local HOLD_TIME = 0.7   -- so lange bleibt eine Seite für die Aufnahme stehen
 
@@ -91,9 +91,12 @@ local function drawCode(x, y, id, w, h)
   local t = getTexture()
   t:SetColorTexture(1, 0, 1, 1)
   place(t, x, y, B, B)
-  for b = 0, 5 do
+  -- 18 Nibbles -> 36 Stufen (0-3) -> 12 Blöcke; Kalibrierung über den Graukeil des Live-Streifens
+  local sym = {}
+  for i = 1, #nib do sym[#sym + 1] = floor(nib[i] / 4); sym[#sym + 1] = nib[i] % 4 end
+  for b = 0, 11 do
     local tt = getTexture()
-    tt:SetColorTexture((nib[b * 3 + 1] or 0) / 15, (nib[b * 3 + 2] or 0) / 15, (nib[b * 3 + 3] or 0) / 15, 1)
+    tt:SetColorTexture((sym[b * 3 + 1] or 0) / 3, (sym[b * 3 + 2] or 0) / 3, (sym[b * 3 + 3] or 0) / 3, 1)
     place(tt, x + (b + 1) * B, y, B, B)
   end
 end

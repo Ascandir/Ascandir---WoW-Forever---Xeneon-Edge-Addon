@@ -30,7 +30,7 @@ Deinstallieren: Windows-Einstellungen → Apps → „Ascandir Xeneon Edge“.
 
 WoW lässt Addons nichts nach außen schicken und keine Dateien schreiben (außer beim `/reload`/Ausloggen). Deshalb:
 
-- Das **Addon** zeigt oben links im Spiel einen **winzigen Farbstreifen** (244 × 4 Pixel). Darin stecken Position, Gold, Stufe und reihum alle Taschenplätze, Ausrüstung, Werte, Ruf, Fertigkeiten und Quests. Geändertes kommt sofort, der Rest alle paar Sekunden.
+- Das **Addon** zeigt oben links im Spiel einen **winzigen Farbstreifen** (256 × 8 Pixel). Darin stecken Position, Gold, Stufe und reihum alle Taschenplätze, Ausrüstung, Werte, Ruf, Fertigkeiten und Quests. Geändertes kommt sofort, der Rest alle paar Sekunden.
 - Die **Begleit-App** liest nur diesen Streifen, etwa 8-mal pro Sekunde, und gibt die Daten an die Widgets. Läuft WoW nicht, ruht sie fast vollständig. Sie ist 50 KB groß und nutzt das in Windows eingebaute .NET.
 - Das **Damage-Meter** liest das WoW-Kampflog. Das Addon schaltet es automatisch ein.
 - **Kartenbilder:** Betrittst du eine Zone zum ersten Mal, zeichnet das Addon die Zonenkarte etwa 1 Sekunde in die Bildschirmmitte und die App fotografiert sie. Danach liegt sie im Zwischenspeicher. OpenMap & Co. bleiben dabei unberührt.
@@ -49,7 +49,7 @@ WoW lässt Addons nichts nach außen schicken und keine Dateien schreiben (auße
 
 ## Gut zu wissen
 
-- **Live-Streifen:** Nichts darf die linke obere Ecke von WoW verdecken. **HDR in Windows aus**, WoW im **Fenstermodus (Vollbild)**.
+- **Live-Streifen:** Nichts darf die linke obere Ecke von WoW verdecken. **HDR funktioniert** (Windows-HDR und HDR im Spiel): Der Streifen trägt einen Graukeil mit, die App misst ihn in jedem Bild und liest die Daten relativ dazu. Kartenbilder werden dabei auf ihre normalen Farben zurückgerechnet.
 - **3D-Charakter:** Rasse, Geschlecht und Ausrüstung kommen live aus dem Spiel. Gesicht und Frisur gibt WoW nicht an Addons weiter, die stellst du einmal unter **Aussehen** ein. Gegenstände, die Wowhead nicht kennt, fehlen am Modell.
 - **Namen neuer Gegenstände und Quests** holt die App von Wowhead. Die Questzieltexte kommen beim nächsten Login oder mit `/xew sync`.
 - **Andere Addons** (OpenMap, Questie, Baganator, FlareUI): Das Addon liest nur Daten und verändert keine fremden Fenster.
@@ -61,7 +61,7 @@ WoW lässt Addons nichts nach außen schicken und keine Dateien schreiben (auße
 |---|---|
 | „Begleit-App nicht gestartet“ | Startmenü → Ascandir Xeneon Edge |
 | „WoW läuft nicht“ | WoW starten |
-| „Kein Live-Signal“ | linke obere Ecke frei? HDR aus? `/xew pixel` an? |
+| „Kein Live-Signal“ | linke obere Ecke frei? `/xew` → Live-Streifen an, ggf. Streifengröße „Groß“. Sonst Taskleisten-Symbol → Diagnose erstellen |
 | Karte fehlt | `/xew karte` |
 
 Rechtsklick auf das Taskleisten-Symbol → **Protokoll öffnen** zeigt, was die App gerade macht. Mit **WoW-Ordner wählen …** stellst du den Ordner von Hand ein.

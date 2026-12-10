@@ -11,16 +11,67 @@ namespace Ascandir.XeneonEdge
 {
     public static class Strip
     {
-        public const int DataBlocks = 59;           // 177 Nibbles
+        public const int Nibbles = 177;
+        public const int DataBlocks = 118;          // 354 Stufen à 2 Bit
+        public const int Header = 6;                // Erkennung (magenta, grün) + Graukeil 0-3
+        public const int Row = 64;                  // Blöcke pro Reihe
+        public const int Rows = 2;
         public const int Records = 8;
-        public const int Width = 8 * (DataBlocks + 2) + 16;   // reicht bis Blockgröße 8
+        public const int Width = 8 * Row + 16;      // reicht bis Blockgröße 8
+        public const int Height = 8 * Rows + 2;
         public const long IdMap = 0xE0000000L, IdPortrait = 0xF1000000L, IdTalentBg = 0xF2000000L;
 
         public class Record { public int Kind, Sub, Slot, Extra; public long Value; }
-        public class Frame { public LiveCore Core; public List<Record> Records = new List<Record>(); }
+        public class Frame { public LiveCore Core; public List<Record> Records = new List<Record>(); public Calibration Cal; }
 
-        static int Nib(int c) { int v = (c + 8) / 17; return v < 0 ? 0 : (v > 15 ? 15 : v); }
-        static bool IsMagenta(int argb) { int r = (argb >> 16) & 255, g = (argb >> 8) & 255, b = argb & 255; return r > 230 && g < 25 && b > 230; }
+        /// <summary>Gemessene Helligkeit der vier Stufen je Farbkanal (HDR, Gamma, Filter …).</summary>
+        public class Calibration
+        {
+            public int[,] Level = new int[3, 4];
+            public int Symbol(int ch, int v)
+            {
+                int best = 0, bd = int.MaxValue;
+                for (int l = 0; l < 4; l++) { int d = Math.Abs(Level[ch, l] - v); if (d < bd) { bd = d; best = l; } }
+                return best;
+            }
+            public bool Valid()
+            {
+                for (int ch = 0; ch < 3; ch++)
+                    for (int l = 1; l < 4; l++) if (Level[ch, l] - Level[ch, l - 1] < 10) return false;
+                return true;
+            }
+            /// <summary>Tabelle, die aufgenommene Farbwerte auf die ursprünglichen zurückrechnet.</summary>
+            public byte[][] Lut()
+            {
+                var lut = new byte[3][];
+                for (int ch = 0; ch < 3; ch++)
+                {
+                    lut[ch] = new byte[256];
+                    for (int v = 0; v < 256; v++)
+                    {
+                        double o;
+                        if (v <= Level[ch, 0]) o = 0;
+                        else if (v >= Level[ch, 3]) o = 255;
+                        else
+                        {
+                            int l = 0;
+                            while (l < 2 && v > Level[ch, l + 1]) l++;
+                            double t = (v - Level[ch, l]) / (double)Math.Max(1, Level[ch, l + 1] - Level[ch, l]);
+                            o = (l + t) * 85.0;
+                        }
+                        lut[ch][v] = (byte)Math.Max(0, Math.Min(255, Math.Round(o)));
+                    }
+                }
+                return lut;
+            }
+        }
+
+        static int R(int c) { return (c >> 16) & 255; }
+        static int G(int c) { return (c >> 8) & 255; }
+        static int B(int c) { return c & 255; }
+        // Erkennungsblock: Rot und Blau deutlich heller als Grün – funktioniert auch mit verschobenen Farben
+        static bool IsMarker(int c) { int r = R(c), g = G(c), b = B(c); return r > 70 && b > 70 && r - g > 50 && b - g > 50 && Math.Abs(r - b) < 70; }
+        static bool IsGreen(int c) { int r = R(c), g = G(c), b = B(c); return g > 70 && g - r > 50 && g - b > 50; }
 
         static int[] Pixels(Bitmap bmp, int w, int h)
         {
@@ -42,29 +93,44 @@ namespace Ascandir.XeneonEdge
             return v;
         }
 
+        // Mittelwert der inneren Pixel eines Blocks (glättet Kantenunschärfe durch Skalierung)
+        static int Sample(int[] px, int w, int h, int cx, int cy, int bs, int ch)
+        {
+            int r = bs >= 4 ? 1 : 0, sum = 0, n = 0;
+            for (int dy = -r; dy <= r; dy++)
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    int x = cx + dx, y = cy + dy;
+                    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+                    int c = px[y * w + x];
+                    sum += ch == 0 ? R(c) : (ch == 1 ? G(c) : B(c)); n++;
+                }
+            return n == 0 ? 0 : sum / n;
+        }
+
         public static Frame Decode(Bitmap bmp, int w, int h)
         {
-            if (h < 2 || w < 8) return null;
+            if (h < 4 || w < 16) return null;
             var px = Pixels(bmp, w, h);
-            int row = 1;
-            if (!IsMagenta(px[row * w + 1])) return null;
+            if (!IsMarker(px[1 * w + 1])) return null;
             int bs = 0;
-            for (int x = 1; x < w; x++) if (!IsMagenta(px[row * w + x])) { bs = x; break; }
-            if (bs < 2 || bs > 8 || (DataBlocks + 2) * bs > w) return null;
-            int cy = Math.Min(bs / 2, h - 1);
-            int g = px[cy * w + bs + bs / 2];
-            if (Nib((g >> 16) & 255) != 0 || Nib((g >> 8) & 255) != 15 || Nib(g & 255) != 0) return null;
-            var nib = new int[DataBlocks * 3];
+            for (int x = 1; x < w; x++) if (!IsMarker(px[1 * w + x])) { bs = x; break; }
+            if (bs < 2 || bs > 8 || Row * bs > w || Rows * bs > h) return null;
+            if (!IsGreen(px[(bs / 2) * w + bs + bs / 2])) return null;
+            Func<int, int, int> center = (k, ch) => Sample(px, w, h, (k % Row) * bs + bs / 2, (k / Row) * bs + bs / 2, bs, ch);
+            var cal = new Calibration();
+            for (int l = 0; l < 4; l++) for (int ch = 0; ch < 3; ch++) cal.Level[ch, l] = center(2 + l, ch);
+            if (!cal.Valid()) return null;
+            var sym = new int[DataBlocks * 3];
             for (int b = 0; b < DataBlocks; b++)
-            {
-                int c = px[cy * w + (b + 2) * bs + bs / 2];
-                nib[b * 3] = Nib((c >> 16) & 255); nib[b * 3 + 1] = Nib((c >> 8) & 255); nib[b * 3 + 2] = Nib(c & 255);
-            }
-            int n = nib.Length, sum = 0;
-            for (int i = 0; i < n - 2; i++) sum += nib[i];
-            if (sum % 256 != nib[n - 2] * 16 + nib[n - 1]) return null;
+                for (int ch = 0; ch < 3; ch++) sym[b * 3 + ch] = cal.Symbol(ch, center(Header + b, ch));
+            var nib = new int[Nibbles];
+            for (int i = 0; i < Nibbles; i++) nib[i] = sym[i * 2] * 4 + sym[i * 2 + 1];
+            int sum = 0;
+            for (int i = 0; i < Nibbles - 2; i++) sum += nib[i];
+            if (sum % 256 != nib[Nibbles - 2] * 16 + nib[Nibbles - 1]) return null;
             int p = 0;
-            if (Read(nib, ref p, 1) != 3) return null;   // Formatversion
+            if (Read(nib, ref p, 1) != 4) return null;   // Formatversion
             var core = new LiveCore();
             core.Seq = (int)Read(nib, ref p, 2);
             core.Flags = (int)Read(nib, ref p, 1);
@@ -83,7 +149,7 @@ namespace Ascandir.XeneonEdge
             core.CapW = (int)Read(nib, ref p, 4);
             core.CapH = (int)Read(nib, ref p, 4);
             core.BlockSize = bs;
-            var f = new Frame { Core = core };
+            var f = new Frame { Core = core, Cal = cal };
             for (int i = 0; i < Records; i++)
             {
                 var r = new Record();
@@ -105,30 +171,36 @@ namespace Ascandir.XeneonEdge
             return "file-" + id;
         }
 
-        /// <summary>Sucht auf einer übertragenen Seite alle Bilder samt Farbcode und speichert sie als PNG.</summary>
-        public static List<string> ExtractCells(Bitmap page, int bs, string outDir)
+        /// <summary>Sucht auf einer übertragenen Seite alle Bilder samt Farbcode und speichert sie als PNG.
+        /// Die Farben werden mit der Kalibrierung des Live-Streifens auf die Originalwerte zurückgerechnet (HDR).</summary>
+        public static List<string> ExtractCells(Bitmap page, int bs, Calibration cal, string outDir)
         {
             var names = new List<string>();
             int W = page.Width, H = page.Height;
             var px = Pixels(page, W, H);
-            int stripW = 7 * bs;
+            const int codeBlocks = 13;
+            int stripW = codeBlocks * bs;
+            var lut = cal != null ? cal.Lut() : null;
             for (int y = 1; y + bs <= H; y++)
             {
                 for (int x = 1; x + stripW <= W; x++)
                 {
                     int i = y * W + x;
-                    if (!IsMagenta(px[i]) || IsMagenta(px[i - 1]) || IsMagenta(px[i - W])) continue;
+                    if (!IsMarker(px[i]) || IsMarker(px[i - 1]) || IsMarker(px[i - W])) continue;
                     bool ok = true;
-                    for (int k = 0; k < bs && ok; k++) if (!IsMagenta(px[i + k])) ok = false;
-                    if (!ok || IsMagenta(px[i + bs])) continue;
+                    for (int k = 0; k < bs && ok; k++) if (!IsMarker(px[i + k])) ok = false;
+                    if (!ok || IsMarker(px[i + bs])) continue;
                     int cy = y + bs / 2;
                     if (cy >= H) continue;
+                    var sym = new int[36];
+                    for (int b = 0; b < 12; b++)
+                        for (int ch = 0; ch < 3; ch++)
+                        {
+                            int v = Sample(px, W, H, x + (b + 1) * bs + bs / 2, cy, bs, ch);
+                            sym[b * 3 + ch] = cal != null ? cal.Symbol(ch, v) : Math.Min(3, (v + 42) / 85);
+                        }
                     var nib = new int[18];
-                    for (int b = 0; b < 6; b++)
-                    {
-                        int c = px[cy * W + x + (b + 1) * bs + bs / 2];
-                        nib[b * 3] = Nib((c >> 16) & 255); nib[b * 3 + 1] = Nib((c >> 8) & 255); nib[b * 3 + 2] = Nib(c & 255);
-                    }
+                    for (int k = 0; k < 18; k++) nib[k] = sym[k * 2] * 4 + sym[k * 2 + 1];
                     int sum = 0;
                     for (int k = 0; k < 16; k++) sum += nib[k];
                     if (sum % 256 != nib[16] * 16 + nib[17]) continue;
@@ -140,6 +212,7 @@ namespace Ascandir.XeneonEdge
                     var name = NameForId(id);
                     using (var crop = page.Clone(new Rectangle(x, top, w, h), PixelFormat.Format32bppArgb))
                     {
+                        if (lut != null) ApplyLut(crop, lut);
                         var file = Path.Combine(outDir, name + ".png");
                         var tmp = file + ".tmp";
                         crop.Save(tmp, ImageFormat.Png);
@@ -151,6 +224,29 @@ namespace Ascandir.XeneonEdge
                 }
             }
             return names;
+        }
+
+        static void ApplyLut(Bitmap bmp, byte[][] lut)
+        {
+            var rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
+            var data = bmp.LockBits(rect, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+            try
+            {
+                var row = new byte[bmp.Width * 4];
+                for (int y = 0; y < bmp.Height; y++)
+                {
+                    var ptr = new IntPtr(data.Scan0.ToInt64() + (long)y * data.Stride);
+                    Marshal.Copy(ptr, row, 0, row.Length);
+                    for (int x = 0; x < row.Length; x += 4)
+                    {
+                        row[x] = lut[2][row[x]];         // B
+                        row[x + 1] = lut[1][row[x + 1]]; // G
+                        row[x + 2] = lut[0][row[x + 2]]; // R
+                    }
+                    Marshal.Copy(row, 0, ptr, row.Length);
+                }
+            }
+            finally { bmp.UnlockBits(data); }
         }
 
         /// <summary>Holt einen Lua-String (AscandirXEW_JSON = "...") aus der SavedVariables-Datei.</summary>
