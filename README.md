@@ -55,7 +55,7 @@ WoW lässt Addons nichts nach außen schicken und keine Dateien schreiben (auße
 ## Gut zu wissen
 
 - **Live-Streifen:** Nichts darf die linke obere Ecke von WoW verdecken. **HDR funktioniert** (Windows-HDR und HDR im Spiel): Der Streifen trägt einen Graukeil mit, die App misst ihn in jedem Bild und liest die Daten relativ dazu. Kartenbilder werden dabei auf ihre normalen Farben zurückgerechnet.
-- **OpenMap-Karte:** `/xew openmap` öffnet kurz die Weltkarte, schiebt OpenMaps Ansicht Stück für Stück über den Kontinent (über OpenMaps offizielle Schnittstelle `OpenMapAPI`) und fotografiert jede Kachel. Danach kommt die Weltkarte wieder an ihren Platz. Symbole, die OpenMap gerade zeigt (Städte, Questie-Symbole), sind mit im Bild; dein Pfeil wird dafür kurz ausgeblendet.
+- **OpenMap-Karte:** `/xew openmap` öffnet die Weltkarte mit goldenem Rahmen um den Aufnahmebereich und einem Fenster „Aufnahme starten“. Erst nach dem Klick (und 3 Sekunden Countdown) schiebt OpenMaps Ansicht Stück für Stück über den Kontinent (über OpenMaps offizielle Schnittstelle `OpenMapAPI`) und fotografiert jede Kachel. Danach kommt die Weltkarte wieder an ihren Platz. Symbole, die OpenMap gerade zeigt (Städte, Questie-Symbole), sind mit im Bild; dein Pfeil wird dafür kurz ausgeblendet.
 - **Ansicht-Buttons:** Unten im Widget wechselst du per Touch zwischen Charakter, Taschen, Karte, Damage-Meter und Quests (abschaltbar in den Widget-Einstellungen).
 - **Nahtlose Karte:** Zonen, die noch nie übertragen wurden, zeigen nur die gröbere Kontinentkarte. `/xew kontinent` holt alle auf einmal. An den Zonengrenzen überlappen sich die Zonenbilder leicht.
 - **Namen neuer Gegenstände und Quests** holt die App von Wowhead. Die Questzieltexte kommen beim nächsten Login oder mit `/xew sync`.

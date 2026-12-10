@@ -4,7 +4,7 @@ local ADDON, ns = ...
 local Collect, Json, Pixel, Capture, Records = ns.Collect, ns.Json, ns.Pixel, ns.Capture, ns.Records
 local safe = ns.safe
 
-local VERSION = "3.7.0"
+local VERSION = "3.7.1"
 local PREFIX = "|cffd4af37Xeneon Edge:|r "
 local function say(msg) print(PREFIX .. msg) end
 ns.say = say
@@ -133,7 +133,7 @@ local function captureOpenMap()
   local here = safe(C_Map.GetBestMapForUnit, "player")
   local cont = here and Records.ContinentOf(here)
   if not cont then say("Hier gibt es keinen Kontinent (z. B. in Instanzen).") return end
-  Capture.RunOpenMap(here, cont, Records.ZonesOf(cont))
+  Capture.PrepareOpenMap(here, cont, Records.ZonesOf(cont))
 end
 ns.CaptureOpenMap = captureOpenMap
 

@@ -150,7 +150,18 @@ lua.execute("""
   }
 """)
 g.SlashCmdList["ASCANDIRXEW"]("openmap")
-assert running(ns), "OpenMap-Übertragung startet nicht: %s" % list(g.PRINTS.values())[-3:]
+# erst Vorbereitung: Karte offen, Fenster mit Startknopf, noch keine Aufnahme
+assert not running(ns), "darf erst nach Klick auf Start loslegen"
+assert g.AscandirXEW_OMPrep.shown and g.WorldMapFrame.shown, "Vorbereitungsfenster fehlt"
+g.AscandirXEW_OMPrep.scripts["OnUpdate"](g.AscandirXEW_OMPrep, 0.3)
+assert "Bereit" in str(g.AscandirXEW_OMPrep.text.txt or "Bereit"), "Status"
+g.AscandirXEW_OMPrepStart.scripts["OnClick"](g.AscandirXEW_OMPrepStart)
+assert not running(ns), "Countdown fehlt"
+for _ in range(10):
+    if running(ns): break
+    g.StepTimer()
+assert running(ns), "OpenMap-Übertragung startet nach dem Countdown nicht: %s" % list(g.PRINTS.values())[-3:]
+assert not g.AscandirXEW_OMPrep.shown
 seen_om = set(); om_tiles = 0
 for step in range(2000):
     sig = lua.eval("function(ns) return ns.Capture.signal end")(ns)

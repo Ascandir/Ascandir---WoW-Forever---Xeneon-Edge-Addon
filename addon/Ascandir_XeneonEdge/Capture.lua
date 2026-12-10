@@ -555,15 +555,16 @@ function Capture.RunOpenMap(mapID, cont, zones)
   end
   running = true
   Capture.errors = 0
-  local wasShown = WorldMapFrame:IsShown()
+  local wasShown = Capture.omWasShown
+  if wasShown == nil then wasShown = WorldMapFrame:IsShown() end
+  Capture.omWasShown = nil
   omState = { wasShown = wasShown, pins = {} }
   local st = omState
-  if not wasShown then ShowUIPanel(WorldMapFrame) end
+  if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
+  -- Fenster bleibt, wo du es hingelegt hast; festhalten, damit OpenMap es während der Aufnahme nicht verschiebt
   pcall(OM.HoldWindow, ADDON, true)
-  WorldMapFrame:ClearAllPoints()
-  WorldMapFrame:SetPoint("CENTER", UIParent, "CENTER", 0, -20)
 
-  C_Timer.After(0.8, function()
+  C_Timer.After(0.3, function()
     if not running or omState ~= st then return end
     if not (OM.IsStitched and OM.IsStitched()) then
       omFinish("OpenMap zeigt gerade nicht seine nahtlose Karte – Weltkarte einmal öffnen und OpenMap einschalten.")
@@ -679,5 +680,139 @@ function Capture.RunOpenMap(mapID, cont, zones)
   end)
 end
 
+------------------------------------------------------------------------
+-- Vorbereitung: Karte öffnen, Aufnahmebereich golden umrahmen, erst auf Knopfdruck starten
+------------------------------------------------------------------------
+local prep
+local function prepCheck()
+  local l, t, w, h = scRect()
+  local _, physH = GetPhysicalScreenSize()
+  local physW = GetPhysicalScreenSize()
+  if not l then return false, "Weltkarte ist nicht offen." end
+  if not (OpenMapAPI.IsStitched and OpenMapAPI.IsStitched()) then return false, "OpenMap zeigt gerade nicht seine nahtlose Karte." end
+  if w < 200 or h < 150 then return false, "Kartenfenster ist zu klein – bitte größer ziehen." end
+  if t - (ns.Pixel.BLOCK or 4) - 1 < 0 then return false, "Karte etwas nach unten schieben (oberer Rand fehlt)." end
+  if l < 2 or l + w > physW - 2 then return false, "Karte ganz auf den Bildschirm schieben (links/rechts)." end
+  if t + h > physH then return false, "Karte ganz auf den Bildschirm schieben (unten)." end
+  return true, ("Bereit: %d x %d Pixel. Alles im goldenen Rahmen wird aufgenommen."):format(w, h), l, t, w, h
+end
+
+local function prepClose(closeMap)
+  if not prep then return end
+  prep:Hide()
+  prep.box:Hide()
+  if closeMap and not prep.wasShown and WorldMapFrame:IsShown() and not InCombatLockdown() then pcall(HideUIPanel, WorldMapFrame) end
+end
+
+local function prepUpdate()
+  local ok, msg, l, t, w, h = prepCheck()
+  prep.text:SetText(msg)
+  prep.text:SetTextColor(ok and 0.4 or 1, ok and 1 or 0.35, ok and 0.4 or 0.3)
+  prep.start:SetEnabled(ok and not prep.counting)
+  local box = prep.box
+  if l then
+    local u = unit()
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", nil, "TOPLEFT", (l - 3) * u, -(t - 3) * u)
+    box:SetSize((w + 6) * u, (h + 6) * u)
+    for _, e in ipairs(box.edges) do e:SetColorTexture(ok and 1 or 1, ok and 0.82 or 0.25, ok and 0 or 0.2, 0.9) end
+    box:Show()
+  else
+    box:Hide()
+  end
+end
+
+local function buildPrep()
+  local f = CreateFrame("Frame", "AscandirXEW_OMPrep", UIParent, "BackdropTemplate")
+  f:SetFrameStrata("FULLSCREEN_DIALOG")
+  f:SetSize(460, 118)
+  f:SetPoint("TOP", UIParent, "TOP", 0, -12)
+  if f.SetBackdrop then
+    f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+      tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
+  end
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  local title = f:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+  title:SetPoint("TOP", 0, -14)
+  title:SetText("Xeneon Edge – OpenMap-Karte übertragen")
+  local hint = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  hint:SetPoint("TOP", 0, -36)
+  hint:SetWidth(430)
+  hint:SetText("Weltkarte hinlegen und groß ziehen, dann starten. Währenddessen nicht bewegen.")
+  f.text = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  f.text:SetPoint("TOP", 0, -56)
+  f.text:SetWidth(430)
+  f.start = CreateFrame("Button", "AscandirXEW_OMPrepStart", f, "UIPanelButtonTemplate")
+  f.start:SetSize(180, 26)
+  f.start:SetPoint("BOTTOMLEFT", 40, 14)
+  f.start:SetText("Aufnahme starten")
+  f.cancel = CreateFrame("Button", "AscandirXEW_OMPrepCancel", f, "UIPanelButtonTemplate")
+  f.cancel:SetSize(180, 26)
+  f.cancel:SetPoint("BOTTOMRIGHT", -40, 14)
+  f.cancel:SetText("Abbrechen")
+  -- goldener Rahmen um den Aufnahmebereich (klickt nicht mit, die Karte bleibt bedienbar)
+  local box = CreateFrame("Frame", nil, nil)
+  box:SetFrameStrata("FULLSCREEN_DIALOG")
+  box:SetIgnoreParentScale(true)
+  box:EnableMouse(false)
+  box.edges = {}
+  local T = 3 * unit()
+  for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+    local e = box:CreateTexture(nil, "OVERLAY")
+    e:SetPoint(pts[1], box, pts[1], 0, 0)
+    e:SetPoint(pts[2], box, pts[2], 0, 0)
+    if i <= 2 then e:SetHeight(T) else e:SetWidth(T) end
+    box.edges[i] = e
+  end
+  f.box = box
+  local acc = 0
+  f:SetScript("OnUpdate", function(_, dt) acc = acc + (dt or 0) if acc >= 0.2 then acc = 0 prepUpdate() end end)
+  f:Hide()
+  return f
+end
+
+function Capture.PrepareOpenMap(mapID, cont, zones)
+  if not Capture.OpenMapReady() then print("|cffd4af37Xeneon Edge:|r OpenMap ist nicht geladen (oder zu alt).") return end
+  if running then print("|cffd4af37Xeneon Edge:|r Übertragung läuft bereits.") return end
+  if InCombatLockdown() then print("|cffd4af37Xeneon Edge:|r Nicht im Kampf.") return end
+  prep = prep or buildPrep()
+  prep.wasShown = WorldMapFrame:IsShown()
+  prep.counting = false
+  if not prep.wasShown then ShowUIPanel(WorldMapFrame) end
+  prep.cancel:SetScript("OnClick", function() prep.counting = false prepClose(true) end)
+  prep.start:SetScript("OnClick", function()
+    local ok = prepCheck()
+    if not ok or prep.counting then return end
+    prep.counting = true
+    local n = 3
+    local function tick()
+      if not prep.counting or not prep:IsShown() then return end
+      if InCombatLockdown() then prep.counting = false prepClose(true) print("|cffd4af37Xeneon Edge:|r Abgebrochen (Kampf).") return end
+      if n > 0 then
+        prep.start:SetText(("Start in %d …"):format(n))
+        n = n - 1
+        C_Timer.After(1, tick)
+        return
+      end
+      prep.start:SetText("Aufnahme starten")
+      prep.counting = false
+      Capture.omWasShown = prep.wasShown
+      prepClose(false)
+      Capture.RunOpenMap(mapID, cont, zones)
+    end
+    tick()
+  end)
+  prep.start:SetText("Aufnahme starten")
+  prep:Show()
+  prepUpdate()
+end
+
 function Capture.IsRunning() return running end
-function Capture.Stop() if running then omRestore() finish("Bildübertragung abgebrochen.") end end
+function Capture.Stop()
+  if prep and prep:IsShown() then prep.counting = false prepClose(true) end
+  if running then omRestore() finish("Bildübertragung abgebrochen.") end
+end
