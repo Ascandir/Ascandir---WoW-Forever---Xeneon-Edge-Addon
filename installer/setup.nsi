@@ -32,7 +32,7 @@ VIAddVersionKey "LegalCopyright" "Ascandir"
 !define MUI_UNICON "${ROOT}\companion\app.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "${APPNAME} ${VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "Dieser Assistent installiert die Begleit-App für die WoW-Forever-Widgets auf deiner Corsair Xeneon Edge.$\r$\n$\r$\nDazu gehören:$\r$\n  • die Begleit-App (klein, läuft im Infobereich der Taskleiste)$\r$\n  • das Ingame-Addon für WoW Forever$\r$\n  • fünf Widgets für iCUE: Charakter, Taschen, Karte, Damage-Meter, Quests$\r$\n$\r$\nAdminrechte sind nicht nötig."
+!define MUI_WELCOMEPAGE_TEXT "Dieser Assistent installiert die Begleit-App für die WoW-Forever-Widgets auf deiner Corsair Xeneon Edge.$\r$\n$\r$\nDazu gehören:$\r$\n  • die Begleit-App (klein, läuft im Infobereich der Taskleiste)$\r$\n  • das Ingame-Addon für WoW Forever$\r$\n  • das Widget „WoW Forever“ für iCUE (Charakter, Taschen, Karte, Damage-Meter oder Quests – einstellbar)$\r$\n$\r$\nAdminrechte sind nicht nötig."
 
 Var WowDir
 
@@ -50,7 +50,7 @@ Var WowDir
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Begleit-App jetzt starten"
 !define MUI_FINISHPAGE_SHOWREADME ""
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "Widgets in iCUE importieren"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Widget in iCUE importieren"
 !define MUI_FINISHPAGE_SHOWREADME_FUNCTION ImportWidgets
 !insertmacro MUI_PAGE_FINISH
 
@@ -71,15 +71,16 @@ Section "Begleit-App (erforderlich)" SecApp
   File "${ROOT}\companion\app.ico"
   SetOutPath "$INSTDIR\widget"
   File /r "${ROOT}\build\app\widget\*.*"
+  RMDir /r "$INSTDIR\icue"
   SetOutPath "$INSTDIR\icue"
-  File "${ROOT}\dist\widgets\*.icuewidget"
+  File "${ROOT}\dist\WoW Forever.icuewidget"
   SetOutPath "$INSTDIR\addon\Ascandir_XeneonEdge"
   File "${ROOT}\addon\Ascandir_XeneonEdge\*.*"
   SetOutPath "$INSTDIR"
 
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
   CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\app.ico"
-  CreateShortcut "$SMPROGRAMS\${APPNAME}\Widgets (für iCUE).lnk" "$INSTDIR\icue"
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\Widget für iCUE.lnk" "$INSTDIR\icue"
   CreateShortcut "$SMPROGRAMS\${APPNAME}\Deinstallieren.lnk" "$INSTDIR\uninstall.exe"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"

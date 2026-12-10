@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Ascandir")]
 [assembly: AssemblyProduct("Ascandir Xeneon Edge")]
 [assembly: AssemblyCopyright("Ascandir")]
-[assembly: AssemblyVersion("3.2.1.0")]
-[assembly: AssemblyFileVersion("3.2.1.0")]
+[assembly: AssemblyVersion("3.3.0.0")]
+[assembly: AssemblyFileVersion("3.3.0.0")]
 
 namespace Ascandir.XeneonEdge
 {
@@ -79,7 +79,7 @@ namespace Ascandir.XeneonEdge
             autostart.Click += (s, e) => { try { Program.Autostart = autostart.Checked; } catch { } };
             menu.Items.AddRange(new ToolStripItem[] {
                 title, stWow, stLive, stData, stLog, new ToolStripSeparator(),
-                new ToolStripMenuItem("Widget-Vorschau im Browser", null, (s, e) => Open("http://localhost:" + Web.Port + "/widget/charakter/index.html")),
+                new ToolStripMenuItem("Widget-Vorschau im Browser", null, (s, e) => Open("http://localhost:" + Web.Port + "/widget/wow/index.html")),
                 new ToolStripMenuItem("WoW-Ordner wählen …", null, (s, e) => ChooseWow()),
                 new ToolStripMenuItem("Kartenordner öffnen", null, (s, e) => Open(core.MapDir)),
                 new ToolStripMenuItem("Protokoll öffnen", null, (s, e) => { if (File.Exists(core.LogFile)) Open(core.LogFile); }),
@@ -91,7 +91,7 @@ namespace Ascandir.XeneonEdge
             Icon appIcon = null;
             try { appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             icon = new NotifyIcon { Icon = appIcon ?? SystemIcons.Application, Text = Program.Name, ContextMenuStrip = menu, Visible = true };
-            icon.DoubleClick += (s, e) => Open("http://localhost:" + Web.Port + "/widget/charakter/index.html");
+            icon.DoubleClick += (s, e) => Open("http://localhost:" + Web.Port + "/widget/wow/index.html");
             if (!webOk)
                 icon.ShowBalloonTip(8000, Program.Name, "Port " + Web.Port + " ist belegt. Läuft die App schon? (" + web.Error + ")", ToolTipIcon.Error);
             else if (greet)

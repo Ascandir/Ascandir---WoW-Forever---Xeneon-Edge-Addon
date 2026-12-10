@@ -1,8 +1,8 @@
 # Ascandir – WoW Forever – Xeneon Edge
 
-Fünf Widgets für die **Corsair Xeneon Edge**, die live zeigen, was in WoW Forever passiert. Jedes Widget ist einzeln, du ordnest sie in iCUE an, wie du willst:
+Ein Widget **„WoW Forever“** für die **Corsair Xeneon Edge**, das live zeigt, was in WoW Forever passiert. In den Widget-Einstellungen von iCUE wählst du unter **Anzeige**, was es zeigt. Für mehrere Ansichten gleichzeitig platzierst du das Widget einfach mehrmals:
 
-| Widget | Inhalt |
+| Anzeige | Inhalt |
 |---|---|
 | **Charakter** | Charakterfenster wie im Spiel: 3D-Charakter (per Wischen drehbar), Ausrüstung mit Gegenstandsstufe, Reiter für **Werte, Ruf, Fertigkeiten, Währungen** |
 | **Taschen** | alle Taschen live in einem Raster, Bank vom letzten Besuch |
@@ -18,9 +18,9 @@ Fünf Widgets für die **Corsair Xeneon Edge**, die live zeigen, was in WoW Fore
    - **Begleit-App** wird installiert (ohne Adminrechte).
    - **Ingame-Addon** wird in deinen WoW-Ordner kopiert. Der Installer schlägt den Ordner vor, bei dir `D:\Battle.net\Games\World of Warcraft\_forever_`.
    - **Mit Windows starten** ist angehakt.
-   - Am Ende **„Widgets in iCUE importieren“** angehakt lassen: iCUE öffnet für jedes der fünf Widgets den Import.
+   - Am Ende **„Widget in iCUE importieren“** angehakt lassen: iCUE öffnet den Import für „WoW Forever“.
 3. WoW starten (bzw. neu starten, damit das Addon geladen wird).
-4. In iCUE die Widgets auf die Xeneon Edge ziehen und anordnen.
+4. In iCUE „WoW Forever“ auf die Xeneon Edge ziehen und in den Widget-Einstellungen die **Anzeige** wählen. Für weitere Ansichten das Widget noch einmal hinzufügen.
 
 Fertig. Die Begleit-App läuft unsichtbar im Infobereich der Taskleiste (Symbol mit goldenem Pfeil). Ein Rechtsklick zeigt den Status.
 
@@ -75,7 +75,7 @@ Das Repo ist vorbereitet, das Addon per GitHub-Aktion auf CurseForge zu veröffe
 ```
 addon/Ascandir_XeneonEdge/   Ingame-Addon (Lua): Records.lua (Live-Datensätze), Pixel.lua (Streifen), Capture.lua (Karten)
 companion/src/               Begleit-App (C#, .NET Framework 4.x): Core (Streifen, Dateien, Kampflog), Web (localhost:47800), Program (Tray)
-widgets/                     fünf Widgets + shared/ (gemeinsamer Code)
+widgets/                     Ansichten (charakter, taschen, karte, damage, quests) + shared/; tools/build.py baut daraus ein Widget (widgets/wow)
 installer/setup.nsi          Installer (NSIS)
 tests/test_e2e.py            Ende-zu-Ende-Test: Addon (lupa) -> App (Mono) -> Widgets (Playwright)
 tools/build.py               baut build/ und dist/ (benötigt mono-mcs, nsis, icuewidget-cli)

@@ -1,0 +1,11 @@
+{
+ "id": "com.ascandir.wowforever",
+ "name": "WoW Forever",
+ "title": "WoW Forever",
+ "description": "WoW Forever auf der Xeneon Edge: Charakter mit 3D-Modell, Taschen, Karte, Damage-Meter oder Quests – live. Die Ansicht wählst du in den Widget-Einstellungen; für mehrere Ansichten das Widget mehrfach platzieren.",
+ "combined": ["charakter", "taschen", "karte", "damage", "quests"],
+ "views": {"charakter": "char", "taschen": "bags", "karte": "map", "damage": "damage", "quests": "quests"},
+ "props": [],
+ "translations": {"WoW Forever": "WoW Forever", "View": "Anzeige", "Character": "Charakter", "Bags": "Taschen", "Map": "Karte",
+   "Damage meter": "Damage-Meter", "Quests": "Quests", "Rotate character": "Charakter drehen", "Text size": "Textgröße"}
+}

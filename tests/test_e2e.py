@@ -181,7 +181,8 @@ try:
                 pg = b.new_page(viewport={"width": w, "height": h})
                 errs = []
                 pg.on("pageerror", lambda e: errs.append(str(e)))
-                pg.goto("http://localhost:47800/widget/%s/index.html" % name)
+                VIEW = {"charakter": "char", "taschen": "bags", "karte": "map", "damage": "damage", "quests": "quests"}[name]
+                pg.goto("http://localhost:47800/widget/wow/index.html?view=%s" % VIEW)
                 pg.wait_for_timeout(2500)
                 pg.screenshot(path=os.path.join(OUT, "w_%s_%dx%d.png" % (name, w, h)))
                 assert not errs, (name, errs)
@@ -195,8 +196,15 @@ try:
                 if name == "damage": assert "Magnus" in pg.locator(".meter-name").first.inner_text()
                 if name == "quests": assert "3/8" in pg.locator(".quest-list").inner_text()
                 pg.close()
+        # wie in iCUE: Ansicht kommt aus der Widget-Einstellung "view"
+        pg = b.new_page(viewport={"width": 840, "height": 696})
+        pg.add_init_script("window.view = 'quests'; window.iCUE_initialized = true;")
+        pg.goto("http://localhost:47800/widget/wow/index.html")
+        pg.wait_for_timeout(1500)
+        assert "Questlog" in pg.locator(".titlebar").inner_text(), pg.locator("#app").inner_text()[:200]
+        pg.close()
         b.close()
-    print("Widgets OK")
+    print("Widgets OK (ein Widget, Ansicht per Einstellung)")
 finally:
     proc.kill()
 print("ALLE TESTS BESTANDEN")

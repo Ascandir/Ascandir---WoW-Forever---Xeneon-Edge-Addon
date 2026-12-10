@@ -173,7 +173,7 @@ namespace Ascandir.XeneonEdge
                 else lock (core.Config) Text(ctx, Json.Serialize(core.Config.Appearance));
                 return;
             }
-            if (path == "/" || path == "/widget" || path == "/widget/") { ctx.Response.Redirect("/widget/charakter/index.html"); ctx.Response.Close(); return; }
+            if (path == "/" || path == "/widget" || path == "/widget/") { ctx.Response.Redirect("/widget/wow/index.html"); ctx.Response.Close(); return; }
             if (path.StartsWith("/widget/"))
             {
                 var rel = path.Substring(8).Replace("..", "").Replace('/', Path.DirectorySeparatorChar);

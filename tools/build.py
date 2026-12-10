@@ -97,11 +97,88 @@ def build_widget(name):
     shutil.move(pk[0], target)
     return target
 
+def scope_css(css, scope):
+    """Setzt vor jede Regel der Ansicht ihren Body-Klassen-Selektor, damit sich Ansichten nicht stören."""
+    out = []
+    for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S)):
+        sels = []
+        for sel in m.group(1).split(","):
+            sel = sel.strip()
+            if not sel: continue
+            if sel == ":root": sels.append(scope)
+            elif sel.startswith("body."): sels.append(scope + sel[4:])
+            else: sels.append(scope + " " + sel)
+        out.append(", ".join(sels) + " {" + m.group(2) + "}")
+    return "\n".join(out) + "\n"
+
+COMBINED_HEAD_PROPS = """  <meta name="x-icue-property" content="view" data-label="tr('View')" data-type="combobox" data-default="'char'" data-values="[{'key':'char','value':tr('Character')},{'key':'bags','value':tr('Bags')},{'key':'map','value':tr('Map')},{'key':'damage','value':tr('Damage meter')},{'key':'quests','value':tr('Quests')}]" />
+  <meta name="x-icue-property" content="autoRotate" data-label="tr('Rotate character')" data-type="switch" data-default="true" />"""
+
+def build_combined():
+    src = os.path.join(W, "wow")
+    meta = json.load(open(os.path.join(src, "widget.json"), encoding="utf-8"))
+    out = os.path.join(BUILD, "widgets", "wow")
+    shutil.rmtree(out, ignore_errors=True)
+    for d in ["resources", "shared", "views"]: os.makedirs(os.path.join(out, d))
+    for f in ["xew.js", "xew.css", "model.js", "main.js"]:
+        shutil.copy(os.path.join(W, "shared", f), os.path.join(out, "shared", f))
+    shutil.copytree(os.path.join(W, "shared", "vendor"), os.path.join(out, "shared", "vendor"))
+    css, scripts = [], ["shared/vendor/jquery.min.js", "shared/model.js"]
+    for name in meta["combined"]:
+        vmeta = json.load(open(os.path.join(W, name, "widget.json"), encoding="utf-8"))
+        key = meta["views"][name]
+        for c in vmeta["css"]:
+            open(os.path.join(out, "views", name + ".css"), "a", encoding="utf-8").write(
+                scope_css(open(os.path.join(W, name, c), encoding="utf-8").read(), "body.v-" + key))
+        css.append("views/%s.css" % name)
+        for js in vmeta["scripts"]:
+            if js.startswith("shared/"): continue
+            code = open(os.path.join(W, name, js), encoding="utf-8").read()
+            if js == "app.js":
+                code = code.replace("(function () {", "window.XEWViews = window.XEWViews || {};\nXEWViews[%r] = (function () {" % key, 1)
+                i = code.rstrip().rfind("})();")
+                code = code[:i] + "});\n"
+                target = "views/%s.js" % name
+            else:
+                target = "views/%s-%s" % (name, js)
+            open(os.path.join(out, target), "w", encoding="utf-8").write(code)
+            scripts.append(target)
+    scripts.append("shared/main.js")
+    shutil.copy(os.path.join(src, "icon.svg"), os.path.join(out, "resources", "icon.svg"))
+    preview(os.path.join(out, "resources", "preview.png"), "Forever")
+    html = HEAD.format(title=meta["title"], css="\n".join('  <link rel="stylesheet" href="%s" />' % c for c in css),
+                       props=COMBINED_HEAD_PROPS, names='"view", "uiScale", "autoRotate"'.replace('"uiScale", ', '"uiScale", '),
+                       scripts="\n".join('  <script src="%s"></script>' % x for x in scripts))
+    html = html.replace('"properties": ["uiScale", "view", "uiScale", "autoRotate"]', '"properties": ["view", "uiScale", "autoRotate"]')
+    html = html.replace('[{ "title"', '[{ "title"')
+    open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(html)
+    manifest = {
+        "author": "Ascandir", "id": meta["id"], "name": meta["name"], "description": meta["description"] + " Benötigt die Begleit-App.",
+        "version": VERSION, "preview_icon": "resources/icon.svg", "min_app_version": "5.45", "min_framework_version": "1.4.0",
+        "os": [{"platform": "windows"}], "supported_devices": [{"type": "dashboard_lcd", "features": ["sensor-screen"]}],
+        "interactive": True, "permissions": [{"type": "url", "domain": "localhost", "port": 47800}]
+    }
+    json.dump(manifest, open(os.path.join(out, "manifest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    tr = {"widget_name": meta["name"]}; tr.update(meta["translations"])
+    json.dump(tr, open(os.path.join(out, "translation.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    r = subprocess.run(["icuewidget", "validate", out], capture_output=True, text=True)
+    if "Widget is valid" not in r.stdout: print(r.stdout); raise SystemExit("Widget ungültig")
+    warn = re.findall(r"! (.*)", r.stdout)
+    if warn: print("  Hinweise", warn)
+    for f in glob.glob(os.path.join(BUILD, "widgets", "*.icuewidget")) + glob.glob(os.path.join(ROOT, "*.icuewidget")): os.remove(f)
+    subprocess.run(["icuewidget", "package", out], cwd=os.path.join(BUILD, "widgets"), capture_output=True, check=True)
+    pk = glob.glob(os.path.join(BUILD, "widgets", "*.icuewidget")) + glob.glob(os.path.join(ROOT, "*.icuewidget"))
+    target = os.path.join(DIST, "WoW Forever.icuewidget")
+    if os.path.exists(target): os.remove(target)
+    shutil.move(pk[0], target)
+    return target
+
 def main():
     os.makedirs(DIST, exist_ok=True)
     shutil.rmtree(os.path.join(DIST, "widgets"), ignore_errors=True)
-    names = [n for n in sorted(os.listdir(W)) if os.path.exists(os.path.join(W, n, "widget.json"))]
-    for n in names: print("Widget:", os.path.basename(build_widget(n)))
+    shutil.rmtree(os.path.join(BUILD, "widgets"), ignore_errors=True)
+    os.makedirs(os.path.join(BUILD, "widgets"))
+    print("Widget:", os.path.basename(build_combined()))
 
     # Addon
     with zipfile.ZipFile(os.path.join(DIST, "Ascandir_XeneonEdge-Addon.zip"), "w", zipfile.ZIP_DEFLATED) as z:
