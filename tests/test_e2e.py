@@ -196,7 +196,18 @@ try:
                 if name == "damage": assert "Magnus" in pg.locator(".meter-name").first.inner_text()
                 if name == "quests": assert "3/8" in pg.locator(".quest-list").inner_text()
                 pg.close()
-        # wie in iCUE: Ansicht kommt aus der Widget-Einstellung "view"
+        # Charakter-Modi: Standard ohne 3D-Modell, mit Modell, nur Werte
+        for modus, expect_model, expect_slots in [("Ohne 3D-Modell", 0, True), ("Mit 3D-Modell", 1, True), ("Nur Werte", 0, False)]:
+            pg = b.new_page(viewport={"width": 1688, "height": 696})
+            pg.add_init_script("window.anzeige = 'Charakter'; window.charModus = %r; window.iCUE_initialized = true;" % modus)
+            pg.goto("http://localhost:47800/widget/wow/index.html")
+            pg.wait_for_timeout(1800)
+            assert pg.locator(".model3d").count() == expect_model, (modus, pg.locator(".model3d").count())
+            assert (pg.locator(".slot.filled").count() > 0) == expect_slots, modus
+            assert "Allgemein" in pg.locator(".info").inner_text()
+            pg.screenshot(path=os.path.join(OUT, "w_modus_%s.png" % modus.replace(" ", "_")))
+            pg.close()
+        # wie in iCUE: Ansicht kommt aus der Widget-Einstellung "anzeige"
         pg = b.new_page(viewport={"width": 840, "height": 696})
         pg.add_init_script("window.anzeige = 'Quests'; window.iCUE_initialized = true;")
         pg.goto("http://localhost:47800/widget/wow/index.html")

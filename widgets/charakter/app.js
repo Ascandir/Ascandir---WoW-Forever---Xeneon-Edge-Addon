@@ -20,6 +20,12 @@
   var POWER = { 0: "Mana", 1: "Wut", 2: "Fokus", 3: "Energie", 6: "Runenmacht" };
 
   var tab = "stats", wide = true;
+  // Einstellung "charModus": ohne 3D-Modell (Standard, schont iCUE), mit 3D-Modell oder nur Werte
+  function modeKey() {
+    var v = String(X.setting("charModus", "Ohne 3D-Modell"));
+    return v === "Mit 3D-Modell" ? "model" : (v === "Nur Werte" ? "stats" : "gear");
+  }
+  var mode = modeKey();
   var app = document.getElementById("app");
   var dom = {};
 
@@ -63,12 +69,16 @@
     dom.left = el("div", "slot-col");
     dom.right = el("div", "slot-col");
     var center = el("div", "model-col");
-    dom.model = el("div", "model3d");
-    dom.modelMsg = el("div", "model-msg");
-    dom.tools = el("div", "model-tools");
-    center.appendChild(dom.model);
-    center.appendChild(dom.modelMsg);
-    center.appendChild(dom.tools);
+    if (mode === "model") {
+      dom.model = el("div", "model3d");
+      dom.modelMsg = el("div", "model-msg");
+      dom.tools = el("div", "model-tools");
+      center.appendChild(dom.model);
+      center.appendChild(dom.modelMsg);
+      center.appendChild(dom.tools);
+    } else {
+      doll.classList.add("no-model");
+    }
     mid.appendChild(dom.left); mid.appendChild(center); mid.appendChild(dom.right);
     doll.appendChild(mid);
     dom.bottom = el("div", "slot-row");
@@ -82,8 +92,7 @@
     body.appendChild(dom.tabs);
     frame.appendChild(body);
     app.appendChild(frame);
-    XewModel.enableDrag(center);
-    buildTools();
+    if (mode === "model") { XewModel.enableDrag(center); buildTools(); }
     layout();
   }
 
@@ -104,7 +113,7 @@
   }
 
   function layout() {
-    wide = innerWidth / Math.max(1, innerHeight) >= 1.3;
+    wide = mode === "stats" || innerWidth / Math.max(1, innerHeight) >= (mode === "model" ? 1.3 : 1.0);
     document.body.classList.toggle("narrow", !wide);
     if (wide && tab === "char") tab = "stats";
     renderTabs();
@@ -124,7 +133,7 @@
   }
 
   function showTab() {
-    var showDoll = wide || tab === "char";
+    var showDoll = mode !== "stats" && (wide || tab === "char");
     dom.doll.style.display = showDoll ? "" : "none";
     dom.info.style.display = tab === "char" ? "none" : "";
     renderAll();
@@ -153,7 +162,6 @@
   function renderDoll() {
     var eq = equipment();
     var c = X.character();
-    dom.title.innerHTML = '<span class="ttl">' + esc(c.name || "Charakter") + "</span>";
     dom.sub.innerHTML = '<span class="gold-txt">Stufe ' + (c.level || "?") + '</span> <span style="color:' + c.color + '">' + esc(c.className || "") + "</span>";
     var key = JSON.stringify(eq) + "|" + Object.keys(S.live && S.live.equip ? {} : {}).length;
     var html = function (list, box) {
@@ -165,7 +173,7 @@
     var gear = [];
     for (var i = 1; i <= 19; i++) if (eq[i] && eq[i].id) gear.push({ slot: i, id: eq[i].id, invType: eq[i].invType });
     var idn = ident();
-    if (S.snapshot || (S.live && S.live.ident && S.live.ident.race)) {
+    if (mode === "model" && (S.snapshot || (S.live && S.live.ident && S.live.ident.race))) {
       XewModel.show(dom.model, idn, gear, appearance(), function (msg) { dom.modelMsg.textContent = msg || ""; dom.modelMsg.hidden = !msg; });
     }
   }
@@ -290,7 +298,10 @@
   }
 
   function renderAll() {
-    if (wide || tab === "char") renderDoll();
+    var c = X.character();
+    var t = '<span class="ttl">' + esc(c.name || "Charakter") + (mode === "stats" && c.level ? ' <span class="dim">· Stufe ' + c.level + " " + esc(c.className || "") + "</span>" : "") + "</span>";
+    if (dom.title.innerHTML !== t) dom.title.innerHTML = t;
+    if (mode !== "stats" && (wide || tab === "char")) renderDoll();
     if (tab !== "char") renderInfo();
   }
 
@@ -340,8 +351,9 @@
   });
   window.XewApp = {
     applySettings: function () {
+      if (modeKey() !== mode) { location.reload(); return; }
       X.setScale(X.setting("uiScale", 100));
-      XewModel.setRotate(X.setting("autoRotate", true) !== false && X.setting("autoRotate", true) !== "false");
+      if (mode === "model") XewModel.setRotate(X.setting("autoRotate", true) !== false && X.setting("autoRotate", true) !== "false");
     }
   };
   build();

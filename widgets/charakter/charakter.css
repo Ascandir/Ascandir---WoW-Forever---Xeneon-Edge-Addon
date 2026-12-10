@@ -40,3 +40,5 @@
 .appear-val { min-width: 1.8rem; text-align: center; }
 .small { font-size: 0.75rem; }
 body.narrow .doll, body.narrow .info { flex-basis: 100%; }
+.doll.no-model { flex: 0 0 auto; }
+.doll.no-model .model-col { flex: 0 0 0.6rem; cursor: default; }

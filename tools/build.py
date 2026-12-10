@@ -112,6 +112,7 @@ def scope_css(css, scope):
     return "\n".join(out) + "\n"
 
 COMBINED_HEAD_PROPS = """  <meta name="x-icue-property" content="anzeige" data-label="'Anzeige'" data-type="combobox" data-default="'Charakter'" data-values="['Charakter', 'Taschen', 'Karte', 'Damage-Meter', 'Quests']" />
+  <meta name="x-icue-property" content="charModus" data-label="'Charakter'" data-type="combobox" data-default="'Ohne 3D-Modell'" data-values="['Ohne 3D-Modell', 'Mit 3D-Modell', 'Nur Werte']" />
   <meta name="x-icue-property" content="autoRotate" data-label="tr('Rotate character')" data-type="switch" data-default="true" />"""
 
 def build_combined():
@@ -147,9 +148,9 @@ def build_combined():
     shutil.copy(os.path.join(src, "icon.svg"), os.path.join(out, "resources", "icon.svg"))
     preview(os.path.join(out, "resources", "preview.png"), "Forever")
     html = HEAD.format(title=meta["title"], css="\n".join('  <link rel="stylesheet" href="%s" />' % c for c in css),
-                       props=COMBINED_HEAD_PROPS, names='"anzeige", "uiScale", "autoRotate"',
+                       props=COMBINED_HEAD_PROPS, names='"anzeige", "charModus", "uiScale", "autoRotate"',
                        scripts="\n".join('  <script src="%s"></script>' % x for x in scripts))
-    html = html.replace('"properties": ["uiScale", "anzeige", "uiScale", "autoRotate"]', '"properties": ["anzeige", "uiScale", "autoRotate"]')
+    html = html.replace('"properties": ["uiScale", "anzeige", "charModus", "uiScale", "autoRotate"]', '"properties": ["anzeige", "charModus", "uiScale", "autoRotate"]')
     html = html.replace('[{ "title"', '[{ "title"')
     open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(html)
     manifest = {
