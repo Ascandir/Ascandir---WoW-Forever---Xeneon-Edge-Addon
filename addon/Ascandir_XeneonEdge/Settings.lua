@@ -106,7 +106,7 @@ local function build()
   scroll:SetPoint("TOPLEFT", 0, -4)
   scroll:SetPoint("BOTTOMRIGHT", -28, 4)
   local c = CreateFrame("Frame", nil, scroll)
-  c:SetSize(600, 900)
+  c:SetSize(600, 1050)
   scroll:SetScrollChild(c)
 
   local title = c:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
@@ -143,6 +143,14 @@ local function build()
     ns.CaptureMap()
     ns.say("Alle Karten werden beim nächsten Besuch neu übertragen.")
   end)
+  y = y - 36
+  button(c, "Ganzen Kontinent übertragen (nahtlose Karte)", 20, y, 430, function() ns.CaptureContinent() end)
+  y = y - 36
+
+  y = header(c, "Charakterbild", y)
+  y = checkbox(c, "autoModel", "Charakterbild automatisch aufnehmen",
+    "Beim Login und nach einem Ausrüstungswechsel wird dein Charakter ca. 2 Sekunden aus 8 Blickwinkeln in der Bildschirmmitte gezeigt und fürs Widget fotografiert. Nie im Kampf.", y)
+  button(c, "Charakterbild jetzt aufnehmen", 20, y, 260, function() ns.CaptureModel() end)
   y = y - 36
 
   y = header(c, "Damage-Meter", y)

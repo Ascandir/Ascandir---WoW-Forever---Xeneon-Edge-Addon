@@ -38,7 +38,11 @@ def render(w=PHYS_W, h=PHYS_H):
     img = Image.new("RGB", (w, h), (40, 60, 80)); d = ImageDraw.Draw(img); unit = 768 / PHYS_H
     for r in list(g.ALL_FRAMES.values()):
         if r.kind != "tex" or not g.IsVisible(r): continue
-        x, y = g.AbsPos(r); px, py = round(x / unit), round(y / unit); pw, ph = round(r.w / unit), round(r.h / unit)
+        if r.all and r.parent and not r.point:   # SetAllPoints: so groß wie der Elternrahmen
+            x, y = g.AbsPos(r.parent); rw, rh = r.parent.w, r.parent.h
+        else:
+            x, y = g.AbsPos(r); rw, rh = r.w, r.h
+        px, py = round(x / unit), round(y / unit); pw, ph = round(rw / unit), round(rh / unit)
         if r.color: col = tuple(int(round(r.color[i] * 255)) for i in (1, 2, 3))
         elif r.tex:
             t = int(r.tex) if not isinstance(r.tex, str) else sum(map(ord, r.tex))
@@ -46,7 +50,14 @@ def render(w=PHYS_W, h=PHYS_H):
             if r.vc: col = tuple(int(round(col[i] * r.vc[i + 1])) for i in range(3))
         else: continue
         if px >= w or py >= h: continue
-        if pw > 0 and ph > 0: d.rectangle([px, py, px + pw - 1, py + ph - 1], fill=col)
+        if pw <= 0 or ph <= 0: continue
+        a = r.alpha if (r.color and r.alpha is not None) else 1
+        if a >= 1: d.rectangle([px, py, px + pw - 1, py + ph - 1], fill=col)
+        else:   # halbtransparente Fläche (Abdunklung der Charakterbilder)
+            box = (max(0, px), max(0, py), min(w, px + pw), min(h, py + ph))
+            if box[2] > box[0] and box[3] > box[1]:
+                region_ = img.crop(box); img.paste(Image.blend(region_, Image.new("RGB", region_.size, col), a), box)
+                d = ImageDraw.Draw(img)
     return img
 
 # HDR nachstellen: jeder Kanal anders verbogen (Gamma, Helligkeit, Anhebung) plus leichtes Rauschen
@@ -72,17 +83,23 @@ def frames(count):
         strip.scripts["OnUpdate"](strip, 0.25)
         hdr(render(530, 18)).save(os.path.join(FRAMES, "strip%04d.png" % n)); n += 1
 
-# Kartenübertragung (automatisch beim Betreten der Zone) Schritt für Schritt
-page = None
-for step in range(60):
+# Bildübertragung (Zonenkarte + Kontinentkarte beim Betreten der Zone, Charakterbild beim Login) Schritt für Schritt
+PAGES = os.path.join(OUT, "pages"); os.makedirs(PAGES)
+page, seen = None, set()
+for step in range(400):
     strip.scripts["OnUpdate"](strip, 0.25)
     sig = lua.eval("function(ns) return ns.Capture.signal end")(ns)
-    if sig and page is None:
+    if sig and sig.token not in seen:
+        seen.add(sig.token)
         shot = render()
-        orig_page = shot.crop((sig.l, sig.t, sig.l + sig.w, sig.t + sig.h)); orig_page.save(os.path.join(OUT, "mappage_sdr.png"))
-        page = hdr(orig_page); page.save(os.path.join(OUT, "mappage.png"))
+        crop = shot.crop((sig.l, sig.t, sig.l + sig.w, sig.t + sig.h))
+        if page is None:
+            orig_page = crop; orig_page.save(os.path.join(OUT, "mappage_sdr.png"))
+            page = hdr(orig_page)
+        hdr(crop).save(os.path.join(PAGES, "page%02d.png" % len(seen)))
     if not g.StepTimer(): break
 assert page is not None, "Karte wurde nicht übertragen"
+assert len(seen) >= 3, "erwartet: Zonenkarte, Kontinentkarte, Charakterbilder (%d Seiten)" % len(seen)
 g.RunTimers()
 frames(90)
 print("Addon: %d Live-Datensätze, %d Streifen" % (lua.eval("function(ns) return ns.Records.Count() end")(ns), n))
@@ -141,13 +158,16 @@ APP = os.path.join(ROOT, "build", "app")
 src = [f for f in glob.glob(os.path.join(ROOT, "companion", "src", "*.cs")) if not f.endswith("Program.cs")]
 subprocess.run(["mcs", "-sdk:4.5", "-nowarn:618", "-out:" + os.path.join(APP, "Harness.exe"), "-r:System.Drawing.dll", "-r:System.Windows.Forms.dll",
                 "-r:System.Web.Extensions.dll", "-r:System.Xml.dll", os.path.join(ROOT, "tests", "Harness.cs")] + src, check=True)
-proc = subprocess.Popen(["mono", os.path.join(APP, "Harness.exe"), WOW, FRAMES, os.path.join(OUT, "mappage.png")], stdout=subprocess.PIPE, text=True)
+proc = subprocess.Popen(["mono", os.path.join(APP, "Harness.exe"), WOW, FRAMES, PAGES], stdout=subprocess.PIPE, text=True)
 try:
     line = ""
     for _ in range(2):
         line += proc.stdout.readline()
     print("App:", line.strip().replace("\n", " | "))
-    assert "FRAMES" in line and "SNAPSHOT True" in line and "map-1431" in line, line
+    assert "FRAMES" in line and "SNAPSHOT True" in line and "map-1431" in line and "map-1415" in line, line
+    for i in range(8): assert "model-%d" % i in line, ("Charakterbild fehlt", i, line)
+    fig = Image.open(os.path.join(DATA, "karten", "model-0.png"))
+    assert fig.mode == "RGBA" and fig.getpixel((2, 2))[3] == 0 and fig.getpixel((fig.width // 2, fig.height // 2))[3] == 255, "Hintergrund muss durchsichtig sein"
     got = Image.open(os.path.join(DATA, "karten", "map-1431.png")).convert("RGB")
     ref = orig_page.convert("RGB").point(lambda v: min(255, round(v / 0.4)))
     # Kartenbild mit dem Original vergleichen: Farben müssen trotz HDR zurückgerechnet sein
@@ -167,6 +187,7 @@ try:
     assert live["rep"]["530"] == [4115, 5] and live["skills"]["2"] == [75, 150, 0], (live["rep"], live["skills"])
     assert len(live["quests"]) == 2 and live["quests"][0]["obj"][0] == [3, 8, 0] and live["quests"][1]["flags"] & 1
     assert live["live"]["map"] == 1431 and live["live"]["money"] == 1234567
+    assert live["bounds"]["1431"] == [1415, -1000, -1000, -2000, -2500] and live["bounds"]["1415"] == [1415, 4000, 4000, -4000, -8000], live.get("bounds")
     cl = json.loads(urllib.request.urlopen("http://localhost:47800/combatlog?after=-1").read())
     assert len(cl["lines"]) == 9, len(cl["lines"])
     print("Live-Daten OK: Taschen, Ausrüstung, Werte, Ruf, Fertigkeiten, Quests, Position, Kampflog")
@@ -195,16 +216,41 @@ try:
                 if name == "damage": assert "Magnus" in pg.locator(".meter-name").first.inner_text()
                 if name == "quests": assert "3/8" in pg.locator(".quest-list").inner_text()
                 pg.close()
-        # Charakter-Modi: Standard ohne 3D-Modell, mit Modell, nur Werte
-        for modus, expect_model, expect_slots in [("Ohne 3D-Modell", 0, True), ("Mit 3D-Modell", 1, True), ("Nur Werte", 0, False)]:
+        # Charakter-Modi: Standard mit Charakterbild, ohne Bild, nur Werte
+        for modus, expect_model, expect_slots in [("Mit Charakterbild", 1, True), ("Ohne Charakterbild", 0, True), ("Nur Werte", 0, False)]:
             pg = b.new_page(viewport={"width": 1688, "height": 696})
             pg.add_init_script("window.anzeige = 'Charakter'; window.charModus = %r; window.iCUE_initialized = true;" % modus)
             pg.goto("http://localhost:47800/widget/wow/index.html")
             pg.wait_for_timeout(1800)
-            assert pg.locator(".model3d").count() == expect_model, (modus, pg.locator(".model3d").count())
+            assert pg.locator(".char-photo:not([hidden])").count() == expect_model, (modus, pg.locator(".char-photo").count())
+            if expect_model:
+                assert pg.evaluate("document.querySelector('.char-photo').naturalWidth") > 0, "Charakterbild nicht geladen"
+                src0 = pg.evaluate("document.querySelector('.char-photo').src")
+                pg.mouse.move(844, 300); pg.mouse.down(); pg.mouse.move(700, 300, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
+                assert pg.evaluate("document.querySelector('.char-photo').src") != src0, "Wischen muss den Blickwinkel ändern"
             assert (pg.locator(".slot.filled").count() > 0) == expect_slots, modus
             assert "Allgemein" in pg.locator(".info").inner_text()
             pg.screenshot(path=os.path.join(OUT, "w_modus_%s.png" % modus.replace(" ", "_")))
+            pg.close()
+        # Karte: nahtlos (OpenMap-Stil, Standard) und einzelne Zone
+        for stil, seam in [("Nahtlos (OpenMap-Stil)", True), ("Einzelne Zone", False)]:
+            pg = b.new_page(viewport={"width": 840, "height": 696})
+            errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+            pg.add_init_script("window.anzeige = 'Karte'; window.kartenStil = %r; window.iCUE_initialized = true;" % stil)
+            pg.goto("http://localhost:47800/widget/wow/index.html")
+            pg.wait_for_timeout(2000)
+            assert not errs, errs
+            plus = pg.locator(".map-zoom .wow-btn", has_text="+")
+            assert plus.is_visible() == seam, (stil, plus.is_visible())
+            if seam:
+                assert "Östliche Königreiche" in pg.locator(".titlebar").inner_text()
+                pg.screenshot(path=os.path.join(OUT, "w_karte_nahtlos.png"))
+                plus.click(); pg.wait_for_timeout(300)
+                pg.mouse.move(420, 400); pg.mouse.down(); pg.mouse.move(250, 300, steps=5); pg.mouse.up(); pg.wait_for_timeout(300)
+                pg.locator(".map-zoom .wow-btn", has_text="−").click(); pg.locator(".map-zoom .wow-btn", has_text="−").click(); pg.wait_for_timeout(300)
+                pg.screenshot(path=os.path.join(OUT, "w_karte_nahtlos_weit.png"))
+            else:
+                pg.screenshot(path=os.path.join(OUT, "w_karte_zone.png"))
             pg.close()
         # wie in iCUE: Ansicht kommt aus der Widget-Einstellung "anzeige"
         pg = b.new_page(viewport={"width": 840, "height": 696})

@@ -5,3 +5,5 @@
 .map-hint[hidden] { display: none; }
 .map-zoom { position: absolute; top: 0.3rem; right: 0.3rem; display: flex; gap: 0.2rem; }
 .coords { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.map-zoom .wow-btn[hidden] { display: none; }
+.map-zoom .wow-btn { min-width: 1.8rem; }

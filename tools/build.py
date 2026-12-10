@@ -112,8 +112,9 @@ def scope_css(css, scope):
     return "\n".join(out) + "\n"
 
 COMBINED_HEAD_PROPS = """  <meta name="x-icue-property" content="anzeige" data-label="'Anzeige'" data-type="combobox" data-default="'Charakter'" data-values="['Charakter', 'Taschen', 'Karte', 'Damage-Meter', 'Quests']" />
-  <meta name="x-icue-property" content="charModus" data-label="'Charakter'" data-type="combobox" data-default="'Ohne 3D-Modell'" data-values="['Ohne 3D-Modell', 'Mit 3D-Modell', 'Nur Werte']" />
-  <meta name="x-icue-property" content="autoRotate" data-label="tr('Rotate character')" data-type="switch" data-default="true" />"""
+  <meta name="x-icue-property" content="charModus" data-label="'Charakter'" data-type="combobox" data-default="'Mit Charakterbild'" data-values="['Mit Charakterbild', 'Ohne Charakterbild', 'Nur Werte']" />
+  <meta name="x-icue-property" content="autoRotate" data-label="tr('Rotate character')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="kartenStil" data-label="'Karte'" data-type="combobox" data-default="'Nahtlos (OpenMap-Stil)'" data-values="['Nahtlos (OpenMap-Stil)', 'Einzelne Zone']" />"""
 
 def build_combined():
     src = os.path.join(W, "wow")
@@ -121,10 +122,9 @@ def build_combined():
     out = os.path.join(BUILD, "widgets", "wow")
     shutil.rmtree(out, ignore_errors=True)
     for d in ["resources", "shared", "views"]: os.makedirs(os.path.join(out, d))
-    for f in ["xew.js", "xew.css", "model.js", "main.js"]:
+    for f in ["xew.js", "xew.css", "main.js"]:
         shutil.copy(os.path.join(W, "shared", f), os.path.join(out, "shared", f))
-    shutil.copytree(os.path.join(W, "shared", "vendor"), os.path.join(out, "shared", "vendor"))
-    css, scripts = [], ["shared/vendor/jquery.min.js", "shared/model.js"]
+    css, scripts = [], []
     for name in meta["combined"]:
         vmeta = json.load(open(os.path.join(W, name, "widget.json"), encoding="utf-8"))
         key = meta["views"][name]
@@ -148,9 +148,9 @@ def build_combined():
     shutil.copy(os.path.join(src, "icon.svg"), os.path.join(out, "resources", "icon.svg"))
     preview(os.path.join(out, "resources", "preview.png"), "Forever")
     html = HEAD.format(title=meta["title"], css="\n".join('  <link rel="stylesheet" href="%s" />' % c for c in css),
-                       props=COMBINED_HEAD_PROPS, names='"anzeige", "charModus", "uiScale", "autoRotate"',
+                       props=COMBINED_HEAD_PROPS, names='"anzeige", "charModus", "kartenStil", "uiScale", "autoRotate"',
                        scripts="\n".join('  <script src="%s"></script>' % x for x in scripts))
-    html = html.replace('"properties": ["uiScale", "anzeige", "charModus", "uiScale", "autoRotate"]', '"properties": ["anzeige", "charModus", "uiScale", "autoRotate"]')
+    html = html.replace('"properties": ["uiScale", "anzeige", "charModus", "kartenStil", "uiScale", "autoRotate"]', '"properties": ["anzeige", "charModus", "kartenStil", "uiScale", "autoRotate"]')
     html = html.replace('[{ "title"', '[{ "title"')
     open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(html)
     manifest = {

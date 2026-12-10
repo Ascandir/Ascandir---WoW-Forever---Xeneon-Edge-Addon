@@ -12,11 +12,8 @@
   "charakter.css"
  ],
  "scripts": [
-  "shared/vendor/jquery.min.js",
-  "shared/model.js",
   "app.js"
  ],
- "model": true,
  "props": [
   [
    "autoRotate",

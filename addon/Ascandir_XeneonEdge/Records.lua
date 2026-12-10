@@ -10,7 +10,7 @@ local safe, plain = ns.safe, ns.plain
 local floor, max, min = math.floor, math.max, math.min
 
 Records.KIND_BAGSLOT, Records.KIND_BAGSIZE, Records.KIND_EQUIP, Records.KIND_STAT, Records.KIND_IDENT = 1, 2, 3, 4, 5
-Records.KIND_REP, Records.KIND_SKILL, Records.KIND_QUEST = 6, 7, 8
+Records.KIND_REP, Records.KIND_SKILL, Records.KIND_QUEST, Records.KIND_BOUNDS = 6, 7, 8, 9
 
 local data = {}      -- key -> { k, sub, slot, value, extra }
 local order = {}     -- Schlüssel in fester Reihenfolge (Rundlauf)
@@ -195,6 +195,84 @@ function Records.ScanQuests()
   questSlots = n
 end
 
+------------------------------------------------------------------------
+-- Kartengrenzen: Wo liegt eine Zone auf ihrem Kontinent? (für die nahtlose Karte im OpenMap-Stil)
+-- 4 Datensätze je Karte: Weltkoordinaten der linken oberen (0,0) und rechten unteren Ecke (1,1).
+-- Wert = Karten-ID * 65536 + (Koordinate + 32768), Zusatz = Kontinent-ID
+------------------------------------------------------------------------
+local boundSlot, boundCount = {}, 0
+local CONTINENT = (Enum and Enum.UIMapType and Enum.UIMapType.Continent) or 2
+
+function Records.ContinentOf(mapID)
+  local id, guard = mapID, 0
+  while id and guard < 10 do
+    local info = safe(C_Map.GetMapInfo, id)
+    if type(info) ~= "table" then return nil end
+    if info.mapType == CONTINENT then return id end
+    id = info.parentMapID
+    guard = guard + 1
+  end
+  return nil
+end
+
+local function worldPos(mapID, x, y)
+  if not (C_Map.GetWorldPosFromMapPos and CreateVector2D) then return nil end
+  local cont, pos = safe(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(x, y))
+  if not pos then return nil end
+  local px, py = num(pos.x), num(pos.y)
+  if not px or not py then return nil end
+  return cont, px, py
+end
+
+function Records.AddBounds(mapID)
+  if not mapID or mapID <= 0 or mapID > 65535 then return false end
+  local cont = Records.ContinentOf(mapID)
+  if not cont then return false end
+  local c1, ax, ay = worldPos(mapID, 0, 0)
+  local c2, bx, by = worldPos(mapID, 1, 1)
+  if not ax or not bx or ax == bx or ay == by then return false end
+  local slot = boundSlot[mapID]
+  if not slot then
+    if boundCount >= 255 then return false end
+    boundCount = boundCount + 1
+    slot = boundCount
+    boundSlot[mapID] = slot
+  end
+  local function enc(v) return mapID * 65536 + max(0, min(65535, floor(v + 32768.5))) end
+  set(Records.KIND_BOUNDS, 0, slot, enc(ax), cont)
+  set(Records.KIND_BOUNDS, 1, slot, enc(ay), cont)
+  set(Records.KIND_BOUNDS, 2, slot, enc(bx), cont)
+  set(Records.KIND_BOUNDS, 3, slot, enc(by), cont)
+  return true
+end
+
+-- Zonen eines Kontinents (für "ganzen Kontinent übertragen")
+function Records.ZonesOf(cont)
+  local list = {}
+  local ZONE = (Enum and Enum.UIMapType and Enum.UIMapType.Zone) or 3
+  local kids = safe(C_Map.GetMapChildrenInfo, cont, ZONE, true)
+  if type(kids) == "table" then
+    for _, k in ipairs(kids) do
+      if type(k) == "table" and k.mapID and k.mapType == ZONE then list[#list + 1] = k.mapID end
+    end
+  end
+  return list
+end
+
+-- Aktuelle Zone, ihr Kontinent und alle schon übertragenen Karten
+function Records.ScanBounds()
+  local mapID = safe(C_Map.GetBestMapForUnit, "player")
+  if mapID then
+    Records.AddBounds(mapID)
+    local cont = Records.ContinentOf(mapID)
+    if cont then Records.AddBounds(cont) end
+  end
+  local done = AscandirXEW_Settings and AscandirXEW_Settings.capturedMaps
+  if type(done) == "table" then
+    for id in pairs(done) do if type(id) == "number" then Records.AddBounds(id) end end
+  end
+end
+
 function Records.ScanAll()
   pcall(Records.ScanIdentity)
   pcall(Records.ScanBags)
@@ -203,6 +281,7 @@ function Records.ScanAll()
   pcall(Records.ScanReputation)
   pcall(Records.ScanSkills)
   pcall(Records.ScanQuests)
+  pcall(Records.ScanBounds)
 end
 
 ------------------------------------------------------------------------

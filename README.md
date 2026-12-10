@@ -4,9 +4,9 @@ Ein Widget **„WoW Forever“** für die **Corsair Xeneon Edge**, das live zeig
 
 | Anzeige | Inhalt |
 |---|---|
-| **Charakter** | Charakterfenster wie im Spiel: 3D-Charakter (per Wischen drehbar), Ausrüstung mit Gegenstandsstufe, Reiter für **Werte, Ruf, Fertigkeiten, Währungen** |
+| **Charakter** | Charakterfenster wie im Spiel: Charakterbild aus dem Spiel (8 Blickwinkel, per Wischen drehbar), Ausrüstung mit Gegenstandsstufe, Reiter für **Werte, Ruf, Fertigkeiten, Währungen** |
 | **Taschen** | alle Taschen live in einem Raster, Bank vom letzten Besuch |
-| **Karte** | Zonenkarte mit Live-Position, Blickrichtung, Laufspur und Quest-Markierungen |
+| **Karte** | **Nahtlos im OpenMap-Stil** (Kontinent mit allen Zonen, frei verschieb- und zoombar) oder einzelne Zone – mit Live-Position, Blickrichtung, Laufspur und Quest-Markierungen |
 | **Damage-Meter** | Schaden und Heilung der Gruppe live, pro Kampf und gesamt |
 | **Quests** | Questlog live mit Fortschritt, abgeschlossen und verfolgt |
 
@@ -33,14 +33,17 @@ WoW lässt Addons nichts nach außen schicken und keine Dateien schreiben (auße
 - Das **Addon** zeigt oben links im Spiel einen **winzigen Farbstreifen** (256 × 8 Pixel). Darin stecken Position, Gold, Stufe und reihum alle Taschenplätze, Ausrüstung, Werte, Ruf, Fertigkeiten und Quests. Geändertes kommt sofort, der Rest alle paar Sekunden.
 - Die **Begleit-App** liest nur diesen Streifen, etwa 8-mal pro Sekunde, und gibt die Daten an die Widgets. Läuft WoW nicht, ruht sie fast vollständig. Sie ist 50 KB groß und nutzt das in Windows eingebaute .NET.
 - Das **Damage-Meter** liest das WoW-Kampflog. Das Addon schaltet es automatisch ein.
-- **Kartenbilder:** Betrittst du eine Zone zum ersten Mal, zeichnet das Addon die Zonenkarte etwa 1 Sekunde in die Bildschirmmitte und die App fotografiert sie. Danach liegt sie im Zwischenspeicher. OpenMap & Co. bleiben dabei unberührt.
-- **Icons, Gegenstandsnamen und das 3D-Modell** kommen von Wowhead und werden zwischengespeichert. Dafür braucht die App Internet.
+- **Kartenbilder:** Betrittst du eine Zone zum ersten Mal, zeichnet das Addon die Zonenkarte etwa 1 Sekunde in die Bildschirmmitte und die App fotografiert sie. Die Kontinentkarte kommt beim ersten Mal mit. Danach liegt alles im Zwischenspeicher. OpenMap & Co. bleiben dabei unberührt.
+- **Charakterbild:** Beim Login und nach jedem Ausrüstungswechsel zeigt das Addon deinen Charakter etwa 2 Sekunden aus 8 Blickwinkeln in der Bildschirmmitte (WoWs eigenes Modell mit Gesicht, Frisur, Transmog). Die App macht daraus Bilder mit durchsichtigem Hintergrund. Nie im Kampf.
+- **Icons und Gegenstandsnamen** kommen von Wowhead und werden zwischengespeichert. Dafür braucht die App Internet.
 
 ## Befehle im Spiel
 
 | Befehl | Wirkung |
 |---|---|
 | `/xew karte` | Karte der aktuellen Zone (neu) übertragen |
+| `/xew kontinent` | alle Zonen des Kontinents übertragen (für die nahtlose Karte, ca. 30 Sekunden) |
+| `/xew bild` | Charakterbild neu aufnehmen |
 | `/xew autokarte` | neue Zonen automatisch übertragen (an/aus, Standard: an) |
 | `/xew pixel` | Live-Streifen an/aus |
 | `/xew log` | Kampflog fürs Damage-Meter an/aus |
@@ -50,7 +53,7 @@ WoW lässt Addons nichts nach außen schicken und keine Dateien schreiben (auße
 ## Gut zu wissen
 
 - **Live-Streifen:** Nichts darf die linke obere Ecke von WoW verdecken. **HDR funktioniert** (Windows-HDR und HDR im Spiel): Der Streifen trägt einen Graukeil mit, die App misst ihn in jedem Bild und liest die Daten relativ dazu. Kartenbilder werden dabei auf ihre normalen Farben zurückgerechnet.
-- **3D-Charakter:** Rasse, Geschlecht und Ausrüstung kommen live aus dem Spiel. Gesicht und Frisur gibt WoW nicht an Addons weiter, die stellst du einmal unter **Aussehen** ein. Gegenstände, die Wowhead nicht kennt, fehlen am Modell.
+- **Nahtlose Karte:** Zonen, die noch nie übertragen wurden, zeigen nur die gröbere Kontinentkarte. `/xew kontinent` holt alle auf einmal. An den Zonengrenzen überlappen sich die Zonenbilder leicht.
 - **Namen neuer Gegenstände und Quests** holt die App von Wowhead. Die Questzieltexte kommen beim nächsten Login oder mit `/xew sync`.
 - **Andere Addons** (OpenMap, Questie, Baganator, FlareUI): Das Addon liest nur Daten und verändert keine fremden Fenster.
 - **Blizzards Regeln:** Es wird nichts automatisiert und kein Spielspeicher gelesen. Das Auslesen eines Bildschirmbereichs durch ein Fremdprogramm ist trotzdem eine Grauzone. Nutzung auf eigenes Risiko.
@@ -62,7 +65,8 @@ WoW lässt Addons nichts nach außen schicken und keine Dateien schreiben (auße
 | „Begleit-App nicht gestartet“ | Startmenü → Ascandir Xeneon Edge |
 | „WoW läuft nicht“ | WoW starten |
 | „Kein Live-Signal“ | linke obere Ecke frei? `/xew` → Live-Streifen an, ggf. Streifengröße „Groß“. Sonst Taskleisten-Symbol → Diagnose erstellen |
-| Karte fehlt | `/xew karte` |
+| Karte fehlt | `/xew karte` bzw. `/xew kontinent` |
+| Charakterbild fehlt | `/xew bild` (nicht im Kampf) |
 
 Rechtsklick auf das Taskleisten-Symbol → **Protokoll öffnen** zeigt, was die App gerade macht. Mit **WoW-Ordner wählen …** stellst du den Ordner von Hand ein.
 
@@ -73,7 +77,7 @@ Das Repo ist vorbereitet, das Addon per GitHub-Aktion auf CurseForge zu veröffe
 ## Für Entwickler
 
 ```
-addon/Ascandir_XeneonEdge/   Ingame-Addon (Lua): Records.lua (Live-Datensätze), Pixel.lua (Streifen), Capture.lua (Karten)
+addon/Ascandir_XeneonEdge/   Ingame-Addon (Lua): Records.lua (Live-Datensätze), Pixel.lua (Streifen), Capture.lua (Karten, Charakterbild)
 companion/src/               Begleit-App (C#, .NET Framework 4.x): Core (Streifen, Dateien, Kampflog), Web (localhost:47800), Program (Tray)
 widgets/                     Ansichten (charakter, taschen, karte, damage, quests) + shared/; tools/build.py baut daraus ein Widget (widgets/wow)
 installer/setup.nsi          Installer (NSIS)
@@ -81,4 +85,4 @@ tests/test_e2e.py            Ende-zu-Ende-Test: Addon (lupa) -> App (Mono) -> Wi
 tools/build.py               baut build/ und dist/ (benötigt mono-mcs, nsis, icuewidget-cli)
 ```
 
-3D-Modell: Wowhead ZamModelViewer, Einbindung angelehnt an [wow-model-viewer](https://github.com/Miorey/wow-model-viewer) (ISC). Spielgrafiken und Modelldaten gehören Blizzard Entertainment bzw. Wowhead.
+Spielgrafiken gehören Blizzard Entertainment; Icons und Gegenstandsdaten kommen von Wowhead.

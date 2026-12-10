@@ -4,7 +4,7 @@ local ADDON, ns = ...
 local Collect, Json, Pixel, Capture, Records = ns.Collect, ns.Json, ns.Pixel, ns.Capture, ns.Records
 local safe = ns.safe
 
-local VERSION = "3.0.0"
+local VERSION = "3.6.0"
 local PREFIX = "|cffd4af37Xeneon Edge:|r "
 local function say(msg) print(PREFIX .. msg) end
 ns.say = say
@@ -13,6 +13,7 @@ local DEFAULTS = {
   pixel = true,        -- Live-Streifen oben links
   combatLog = true,    -- Kampflog fürs Damage-Meter einschalten
   autoMaps = true,     -- neue Zonenkarten automatisch übertragen
+  autoModel = true,    -- Charakterbild beim Login und nach Ausrüstungswechsel aufnehmen
   mapsInInstances = true,
   advancedLog = true,  -- erweitertes Kampflog (Begleiter richtig zuordnen)
   saveBank = true,
@@ -85,16 +86,83 @@ local function captureMap(mapID, quiet)
   if not cell then if not quiet then say("Für diese Zone liefert das Spiel kein Kartenbild.") end return end
   AscandirXEW_Settings.capturedMaps[mapID] = true
   AscandirXEW_Settings.mapNames[mapID] = Collect.MapName(mapID)
+  pcall(Records.AddBounds, mapID)
   if not quiet then say("Übertrage Karte: " .. (Collect.MapName(mapID) or mapID)) end
-  Capture.Run({ cell })
+  -- Kontinentkarte gleich mitnehmen, wenn sie noch fehlt (Hintergrund der nahtlosen Karte)
+  local cells = { cell }
+  local cont = Records.ContinentOf(mapID)
+  if cont and cont ~= mapID and not AscandirXEW_Settings.capturedMaps[cont] then
+    local cc = Capture.MapCell(cont)
+    if cc then
+      cells[#cells + 1] = cc
+      AscandirXEW_Settings.capturedMaps[cont] = true
+      AscandirXEW_Settings.mapNames[cont] = Collect.MapName(cont)
+      pcall(Records.AddBounds, cont)
+    end
+  end
+  Capture.Run(cells)
 end
 ns.CaptureMap = function() captureMap() end
+
+-- Ganzer Kontinent: Kontinentkarte + alle Zonen (für die nahtlose Karte im OpenMap-Stil)
+local function captureContinent()
+  if InCombatLockdown() then say("Nicht im Kampf.") return end
+  if Capture.IsRunning() then say("Es läuft schon eine Übertragung.") return end
+  local here = safe(C_Map.GetBestMapForUnit, "player")
+  local cont = here and Records.ContinentOf(here)
+  if not cont then say("Hier gibt es keinen Kontinent (z. B. in Instanzen).") return end
+  local cells, ids = {}, { cont }
+  for _, id in ipairs(Records.ZonesOf(cont)) do ids[#ids + 1] = id end
+  for _, id in ipairs(ids) do
+    local cell = Capture.MapCell(id)
+    if cell then
+      cells[#cells + 1] = cell
+      AscandirXEW_Settings.capturedMaps[id] = true
+      AscandirXEW_Settings.mapNames[id] = Collect.MapName(id)
+      pcall(Records.AddBounds, id)
+    end
+  end
+  say(("Übertrage %s mit %d Karten (ca. %d Sekunden, bitte nicht bewegen) …"):format(Collect.MapName(cont) or "Kontinent", #cells, math.ceil(#cells * 1.4)))
+  Capture.Run(cells)
+end
+ns.CaptureContinent = captureContinent
+
+------------------------------------------------------------------------
+-- Charakterbild (8 Blickwinkel) fürs Widget
+------------------------------------------------------------------------
+local modelPending = false
+local function captureModel(quiet)
+  if InCombatLockdown() or Capture.IsRunning() then
+    -- später erneut versuchen
+    if not modelPending then
+      modelPending = true
+      C_Timer.After(5, function() modelPending = false captureModel(quiet) end)
+    end
+    return
+  end
+  if not quiet then say("Nehme Charakterbild auf …") end
+  Capture.Run(Capture.ModelCells(), { loadDelay = 1.5 })
+end
+ns.CaptureModel = function() captureModel(false) end
+
+local modelTimer = nil
+local function modelSoon(delay)
+  if not AscandirXEW_Settings.autoModel then return end
+  if modelTimer then modelTimer:Cancel() end
+  modelTimer = C_Timer.NewTimer(delay or 4, function() modelTimer = nil captureModel(true) end)
+end
 
 local function maybeAutoMap()
   if not AscandirXEW_Settings.autoMaps or Capture.IsRunning() or InCombatLockdown() then return end
   if not AscandirXEW_Settings.mapsInInstances and IsInInstance and IsInInstance() then return end
   local mapID = safe(C_Map.GetBestMapForUnit, "player")
-  if mapID and not AscandirXEW_Settings.capturedMaps[mapID] then captureMap(mapID, true) end
+  if mapID then
+    pcall(Records.ScanBounds)
+    local cont = Records.ContinentOf(mapID)
+    if not AscandirXEW_Settings.capturedMaps[mapID] or (cont and not AscandirXEW_Settings.capturedMaps[cont]) then
+      captureMap(mapID, true)
+    end
+  end
 end
 
 ------------------------------------------------------------------------
@@ -159,6 +227,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
     Records.ScanAll()
     schedule(2)
     C_Timer.After(5, maybeAutoMap)
+    if arg1 then modelSoon(9) end   -- nur beim Login, nicht bei jedem Ladebildschirm
   elseif event == "PLAYER_LOGOUT" then
     if not InCombatLockdown() then buildSafe() end
   elseif event == "PLAYER_REGEN_ENABLED" then
@@ -175,6 +244,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
     schedule()
   elseif EQUIP_EVENTS[event] then
     if event == "UNIT_INVENTORY_CHANGED" and arg1 ~= "player" then return end
+    if event == "PLAYER_EQUIPMENT_CHANGED" then modelSoon(4) end
     scanSoon("ScanEquipment")
     scanSoon("ScanStats")
     schedule()
@@ -202,6 +272,10 @@ SlashCmdList.ASCANDIRXEW = function(msg)
     ns.Settings.Open()
   elseif msg == "karte" or msg == "map" then
     captureMap()
+  elseif msg == "kontinent" or msg == "welt" then
+    captureContinent()
+  elseif msg == "bild" or msg == "charakterbild" then
+    captureModel(false)
   elseif msg == "autokarte" then
     AscandirXEW_Settings.autoMaps = not AscandirXEW_Settings.autoMaps
     say("Neue Zonen automatisch übertragen: " .. onOff(AscandirXEW_Settings.autoMaps))
@@ -227,6 +301,8 @@ SlashCmdList.ASCANDIRXEW = function(msg)
     say("Befehle:")
     print("  |cffffd100/xew|r  - Einstellungen öffnen")
     print("  |cffffd100/xew karte|r  - Karte der aktuellen Zone ans Widget übertragen")
+    print("  |cffffd100/xew kontinent|r  - alle Zonen des Kontinents übertragen (nahtlose Karte)")
+    print("  |cffffd100/xew bild|r  - Charakterbild fürs Widget aufnehmen")
     print("  |cffffd100/xew autokarte|r  - neue Zonen automatisch übertragen: " .. onOff(AscandirXEW_Settings.autoMaps))
     print("  |cffffd100/xew pixel|r  - Live-Streifen oben links: " .. onOff(AscandirXEW_Settings.pixel ~= false))
     print("  |cffffd100/xew log|r  - Kampflog fürs Damage-Meter: " .. onOff(AscandirXEW_Settings.combatLog))

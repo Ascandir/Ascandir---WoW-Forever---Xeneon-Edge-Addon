@@ -53,7 +53,9 @@ namespace Ascandir.XeneonEdge
         public BagState[] Bags = new BagState[8];
         public Dictionary<int, int[]> Rep = new Dictionary<int, int[]>();      // Fraktion -> [Stand, Rufstufe]
         public Dictionary<int, int[]> Skills = new Dictionary<int, int[]>();   // Position -> [Rang, Max, Bonus]
-        public long[][] Quests = new long[36][];                                 // Platz -> [ID, Flags, (erreicht, benötigt, erledigt) x 15]
+        public long[][] Quests = new long[36][];
+        public Dictionary<int, int[]> Bounds = new Dictionary<int, int[]>();   // Karte -> [Kontinent, ax, ay, bx, by] (Weltkoordinaten)
+        public bool BoundsDirty;                                 // Platz -> [ID, Flags, (erreicht, benötigt, erledigt) x 15]
         public long Version;
 
         public GameState()
@@ -120,9 +122,55 @@ namespace Ascandir.XeneonEdge
             catch { }
         }
 
+        string BoundsFile { get { return Path.Combine(MapDir, "grenzen.json"); } }
+        DateTime boundsSaved = DateTime.MinValue;
+
+        void LoadBounds()
+        {
+            try
+            {
+                if (!File.Exists(BoundsFile)) return;
+                var d = Json.Parse(File.ReadAllText(BoundsFile)) as Dictionary<string, object>;
+                if (d == null) return;
+                lock (State)
+                {
+                    foreach (var kv in d)
+                    {
+                        int id; var arr = kv.Value as object[];
+                        if (!int.TryParse(kv.Key, out id) || arr == null || arr.Length != 5) continue;
+                        var b = new int[5];
+                        for (int i = 0; i < 5; i++) b[i] = Convert.ToInt32(arr[i]);
+                        State.Bounds[id] = b;
+                    }
+                }
+            }
+            catch (Exception e) { Log("Kartengrenzen nicht lesbar: " + e.Message); }
+        }
+
+        void SaveBoundsIfDirty()
+        {
+            string json = null;
+            lock (State)
+            {
+                if (!State.BoundsDirty || (DateTime.UtcNow - boundsSaved).TotalSeconds < 5) return;
+                State.BoundsDirty = false;
+                boundsSaved = DateTime.UtcNow;
+                var d = new Dictionary<string, object>();
+                foreach (var kv in State.Bounds)
+                {
+                    bool complete = true;
+                    foreach (var v in kv.Value) if (v == int.MinValue) complete = false;
+                    if (complete) d[kv.Key.ToString()] = kv.Value;
+                }
+                json = Json.Serialize(d);
+            }
+            try { File.WriteAllText(BoundsFile, json); } catch { }
+        }
+
         public void Start()
         {
             running = true;
+            LoadBounds();
             worker = new Thread(Loop) { IsBackground = true, Name = "XEW-Worker", Priority = ThreadPriority.BelowNormal };
             worker.Start();
             Log("Begleit-App gestartet");
@@ -450,6 +498,7 @@ namespace Ascandir.XeneonEdge
                 foreach (var r in frame.Records) if (Apply(r)) changed = true;
                 if (changed) State.Version++;
             }
+            SaveBoundsIfDirty();
             return frame;
         }
 
@@ -527,6 +576,18 @@ namespace Ascandir.XeneonEdge
                         long have = r.Value % 65536, need = r.Value / 65536;
                         if (q[o] == have && q[o + 1] == need && q[o + 2] == r.Extra) return false;
                         q[o] = have; q[o + 1] = need; q[o + 2] = r.Extra;
+                        return true;
+                    }
+                case 9: // Kartengrenzen (nahtlose Karte)
+                    {
+                        if (r.Sub > 3) return false;
+                        int map = (int)(r.Value / 65536), coord = (int)(r.Value % 65536) - 32768;
+                        if (map <= 0) return false;
+                        int[] b;
+                        if (!s.Bounds.TryGetValue(map, out b)) { b = new[] { r.Extra, int.MinValue, int.MinValue, int.MinValue, int.MinValue }; s.Bounds[map] = b; }
+                        if (b[0] == r.Extra && b[1 + r.Sub] == coord) return false;
+                        b[0] = r.Extra; b[1 + r.Sub] = coord;
+                        s.BoundsDirty = true;
                         return true;
                     }
                 case 5: // Rasse/Klasse/Geschlecht

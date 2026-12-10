@@ -22,11 +22,14 @@ local ID_MAP = 0xE0000000
 local MAP_DIM = 0.4
 local ID_PORTRAIT = 0xF1000000
 local ID_TALENTBG = 0xF2000000
+local ID_MODEL = 0xF3000000   -- Charakterbild, + Blickwinkel 0-7
 
-Capture.ID_MAP, Capture.ID_PORTRAIT, Capture.ID_TALENTBG = ID_MAP, ID_PORTRAIT, ID_TALENTBG
+Capture.ID_MAP, Capture.ID_PORTRAIT, Capture.ID_TALENTBG, Capture.ID_MODEL = ID_MAP, ID_PORTRAIT, ID_TALENTBG, ID_MODEL
 
 local page, pool, used
 local queue, running, tokenCounter = nil, false, 0
+local loadDelay = LOAD_DELAY
+local models, modelCount, dimFrame, dims = {}, 0, nil, {}
 
 local function unit() return ns.Pixel.Unit() end
 
@@ -63,7 +66,14 @@ local function getTexture(parent)
   return t
 end
 
+local function releaseModels()
+  for i = 1, #models do models[i]:Hide() end
+  for i = 1, #dims do dims[i]:Hide() end
+  modelCount = 0
+end
+
 local function releaseAll()
+  releaseModels()
   for i = 1, #pool do
     pool[i]:Hide()
     pool[i]:SetTexture(nil)
@@ -271,7 +281,7 @@ local function runNext(pages, index)
   if not p then finish(("Bilder übertragen (%d Seite%s)."):format(#pages, #pages == 1 and "" or "n")) return end
   Capture.signal = nil
   local l, t, w, h = showPage(p)
-  C_Timer.After(LOAD_DELAY, function()
+  C_Timer.After(loadDelay, function()
     if not running then return end
     tokenCounter = (tokenCounter % 255) + 1
     Capture.signal = { token = tokenCounter, l = l, t = t, w = w, h = h }
@@ -281,7 +291,7 @@ local function runNext(pages, index)
   end)
 end
 
-function Capture.Run(cells)
+function Capture.Run(cells, opts)
   B = ns.Pixel.BLOCK or 4
   if running then print("|cffd4af37Xeneon Edge:|r Übertragung läuft bereits.") return end
   if InCombatLockdown() then print("|cffd4af37Xeneon Edge:|r Nicht im Kampf.") return end
@@ -290,6 +300,7 @@ function Capture.Run(cells)
     print("|cffd4af37Xeneon Edge:|r Der Pixel-Streifen ist aus (/xew pixel). Ohne ihn sieht die App nichts.")
     return
   end
+  loadDelay = (opts and opts.loadDelay) or LOAD_DELAY
   running = true
   runNext(pack(cells), 1)
 end
@@ -315,6 +326,55 @@ function Capture.IconCells(fileIDs, size)
   local list = {}
   for _, f in ipairs(fileIDs) do
     list[#list + 1] = { id = f, file = f, w = size, h = size, draw = drawIcon }
+  end
+  return list
+end
+
+-- Charakterbild: WoWs eigenes 3D-Modell des Spielers (mit Gesicht, Frisur, Transmog) aus einem Blickwinkel.
+-- Darüber liegt eine halbtransparente schwarze Fläche (wie bei den Karten), damit HDR nichts abschneidet.
+local function drawModel(cell, x, y)
+  modelCount = modelCount + 1
+  local m = models[modelCount]
+  if not m then
+    local ok, frame = pcall(CreateFrame, "PlayerModel", nil, page)
+    if not ok or not frame then return end
+    m = frame
+    models[modelCount] = m
+  end
+  local u = unit()
+  m:SetParent(page)
+  m:SetFrameLevel((page:GetFrameLevel() or 1) + 2)
+  m:ClearAllPoints()
+  m:SetPoint("TOPLEFT", page, "TOPLEFT", x * u, -y * u)
+  m:SetSize(cell.w * u, cell.h * u)
+  pcall(m.SetUnit, m, "player")
+  pcall(m.SetFacing, m, cell.angle)
+  pcall(m.SetPortraitZoom, m, 0)
+  pcall(m.SetCamDistanceScale, m, 1.05)
+  pcall(m.SetAnimation, m, 0)
+  m:Show()
+  if not dimFrame then
+    dimFrame = CreateFrame("Frame", nil, page)
+  end
+  dimFrame:SetFrameLevel((page:GetFrameLevel() or 1) + 6)
+  dimFrame:SetAllPoints(page)
+  dimFrame:Show()
+  local d = dims[modelCount]
+  if not d then
+    d = dimFrame:CreateTexture(nil, "OVERLAY")
+    dims[modelCount] = d
+  end
+  d:ClearAllPoints()
+  d:SetPoint("TOPLEFT", page, "TOPLEFT", x * u, -y * u)
+  d:SetSize(cell.w * u, cell.h * u)
+  d:SetColorTexture(0, 0, 0, 1 - MAP_DIM)
+  d:Show()
+end
+
+function Capture.ModelCells()
+  local list = {}
+  for i = 0, 7 do
+    list[#list + 1] = { id = ID_MODEL + i, angle = i * math.pi / 4, w = 260, h = 380, draw = drawModel }
   end
   return list
 end

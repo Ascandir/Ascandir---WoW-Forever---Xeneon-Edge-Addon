@@ -1,5 +1,6 @@
-/* Ascandir – WoW Forever – Charakter-Widget: Charakterfenster mit 3D-Modell, Ausrüstung und Reitern
- * (Werte, Ruf, Fertigkeiten, Währungen) wie im Spiel. */
+/* Ascandir – WoW Forever – Charakter-Ansicht: Charakterfenster mit Charakterbild, Ausrüstung und Reitern
+ * (Werte, Ruf, Fertigkeiten, Währungen) wie im Spiel. Das Charakterbild nimmt das Addon im Spiel auf
+ * (WoWs eigenes Modell aus 8 Blickwinkeln) – kein 3D im Widget, nichts zu laden. */
 (function () {
   "use strict";
   var X = XEW, S = X.store, el = X.el, esc = X.esc, fmt = X.fmt;
@@ -20,10 +21,10 @@
   var POWER = { 0: "Mana", 1: "Wut", 2: "Fokus", 3: "Energie", 6: "Runenmacht" };
 
   var tab = "stats", wide = true;
-  // Einstellung "charModus": ohne 3D-Modell (Standard, schont iCUE), mit 3D-Modell oder nur Werte
+  // Einstellung "charModus": mit Charakterbild (Standard), ohne Charakterbild oder nur Werte
   function modeKey() {
-    var v = String(X.setting("charModus", "Ohne 3D-Modell"));
-    return v === "Mit 3D-Modell" ? "model" : (v === "Nur Werte" ? "stats" : "gear");
+    var v = String(X.setting("charModus", "Mit Charakterbild"));
+    return v === "Ohne Charakterbild" ? "gear" : (v === "Nur Werte" ? "stats" : "model");
   }
   var mode = modeKey();
   var app = document.getElementById("app");
@@ -70,12 +71,12 @@
     dom.right = el("div", "slot-col");
     var center = el("div", "model-col");
     if (mode === "model") {
-      dom.model = el("div", "model3d");
+      dom.photo = el("img", "char-photo");
+      dom.photo.alt = "";
+      dom.photo.draggable = false;
       dom.modelMsg = el("div", "model-msg");
-      dom.tools = el("div", "model-tools");
-      center.appendChild(dom.model);
+      center.appendChild(dom.photo);
       center.appendChild(dom.modelMsg);
-      center.appendChild(dom.tools);
     } else {
       doll.classList.add("no-model");
     }
@@ -92,25 +93,50 @@
     body.appendChild(dom.tabs);
     frame.appendChild(body);
     app.appendChild(frame);
-    if (mode === "model") { XewModel.enableDrag(center); buildTools(); }
+    if (mode === "model") enableSwipe(center);
     layout();
   }
 
-  function buildTools() {
-    [["Stand", "Stehen"], ["Dance", "Tanzen"], ["EmoteCheer", "Jubeln"], ["Attack1H", "Angriff"]].forEach(function (a) {
-      var b = el("button", "wow-btn" + (XewModel.state.anim === a[0] ? " active" : ""), a[1]);
-      b.addEventListener("click", function () {
-        XewModel.setAnimation(a[0]);
-        Array.prototype.forEach.call(dom.tools.querySelectorAll(".anim"), function (x) { x.classList.remove("active"); });
-        b.classList.add("active");
-      });
-      b.classList.add("anim");
-      dom.tools.appendChild(b);
-    });
-    var ap = el("button", "wow-btn", "Aussehen");
-    ap.addEventListener("click", toggleAppearance);
-    dom.tools.appendChild(ap);
+  /* ---------------------------------------------------------- Charakterbild drehen (8 Blickwinkel) */
+  var angle = 0, lastTouch = 0, rotate = true;
+  function showAngle() {
+    if (!dom.photo) return;
+    var url = X.imageUrl("model-" + angle);
+    if (url) {
+      if (dom.photo.getAttribute("src") !== url) dom.photo.src = url;
+      dom.photo.hidden = false;
+      dom.modelMsg.hidden = true;
+    } else {
+      dom.photo.hidden = true;
+      dom.modelMsg.hidden = false;
+      dom.modelMsg.innerHTML = S.connected
+        ? "Das Charakterbild kommt automatisch beim Login.<br>Oder im Spiel <b>/xew bild</b> eingeben."
+        : "Begleit-App starten.";
+    }
   }
+  function enableSwipe(area) {
+    var down = false, startX = 0, startAngle = 0;
+    area.style.touchAction = "none";
+    area.addEventListener("pointerdown", function (e) {
+      down = true; startX = e.clientX; startAngle = angle; lastTouch = Date.now();
+      try { area.setPointerCapture(e.pointerId); } catch (x) { }
+    });
+    area.addEventListener("pointermove", function (e) {
+      if (!down) return;
+      var step = Math.round((e.clientX - startX) / 45);
+      var a = ((startAngle - step) % 8 + 8) % 8;
+      if (a !== angle) { angle = a; showAngle(); }
+      lastTouch = Date.now();
+    });
+    function up() { down = false; lastTouch = Date.now(); }
+    area.addEventListener("pointerup", up);
+    area.addEventListener("pointercancel", up);
+  }
+  setInterval(function () {
+    if (mode !== "model" || !rotate || Date.now() - lastTouch < 8000) return;
+    angle = (angle + 1) % 8;
+    showAngle();
+  }, 2500);
 
   function layout() {
     wide = mode === "stats" || innerWidth / Math.max(1, innerHeight) >= (mode === "model" ? 1.3 : 1.0);
@@ -158,24 +184,16 @@
     return d;
   }
 
-  var lastGearKey = "";
   function renderDoll() {
     var eq = equipment();
     var c = X.character();
     dom.sub.innerHTML = '<span class="gold-txt">Stufe ' + (c.level || "?") + '</span> <span style="color:' + c.color + '">' + esc(c.className || "") + "</span>";
-    var key = JSON.stringify(eq) + "|" + Object.keys(S.live && S.live.equip ? {} : {}).length;
     var html = function (list, box) {
       box.innerHTML = "";
       list.forEach(function (id) { box.appendChild(slotEl(id, eq[id])); });
     };
     html(LEFT, dom.left); html(RIGHT, dom.right); html(BOTTOM, dom.bottom);
-    // 3D-Modell nur neu aufbauen, wenn sich Ausrüstung/Rasse ändert
-    var gear = [];
-    for (var i = 1; i <= 19; i++) if (eq[i] && eq[i].id) gear.push({ slot: i, id: eq[i].id, invType: eq[i].invType });
-    var idn = ident();
-    if (mode === "model" && (S.snapshot || (S.live && S.live.ident && S.live.ident.race))) {
-      XewModel.show(dom.model, idn, gear, appearance(), function (msg) { dom.modelMsg.textContent = msg || ""; dom.modelMsg.hidden = !msg; });
-    }
+    showAngle();
   }
 
   /* ------------------------------------------------------------ Reiter */
@@ -305,38 +323,6 @@
     if (tab !== "char") renderInfo();
   }
 
-  /* ------------------------------------------------------------ Aussehen (Gesicht, Frisur …) */
-  var apCache = {};
-  function charKey() { var c = X.character(); return c.name ? c.name + "-" + c.realm : null; }
-  function appearance() { return apCache[charKey()] || {}; }
-  function toggleAppearance() {
-    var old = app.querySelector(".appear");
-    if (old) { old.remove(); return; }
-    var key = charKey(), ap = JSON.parse(JSON.stringify(appearance()));
-    var box = el("div", "appear");
-    box.innerHTML = '<div class="sec-head">Aussehen</div><div class="dim small">Das Spiel gibt Gesicht und Frisur nicht an Addons weiter. Stell sie hier passend ein.</div>';
-    [["skin", "Haut"], ["face", "Gesicht"], ["hairStyle", "Frisur"], ["hairColor", "Haarfarbe"], ["facialStyle", "Bart/Details"]].forEach(function (a) {
-      var row = el("div", "appear-row", '<span class="k">' + a[1] + "</span>");
-      var max = XewModel.choiceCount(a[0]) || 20, val = ap[a[0]] || 0;
-      var minus = el("button", "wow-btn", "◀"), num = el("span", "appear-val", String(val + 1)), plus = el("button", "wow-btn", "▶");
-      function set(v) {
-        val = (v + max) % max; num.textContent = String(val + 1); ap[a[0]] = val;
-        apCache[key] = JSON.parse(JSON.stringify(ap));
-        fetch(X.BASE + "/appearance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key, value: ap }) }).catch(function () { });
-        renderDoll();
-      }
-      minus.addEventListener("click", function () { set(val - 1); });
-      plus.addEventListener("click", function () { set(val + 1); });
-      row.appendChild(minus); row.appendChild(num); row.appendChild(plus);
-      box.appendChild(row);
-    });
-    var done = el("button", "wow-btn", "Fertig");
-    done.addEventListener("click", function () { box.remove(); });
-    box.appendChild(done);
-    app.appendChild(box);
-  }
-  X.getJSON("/appearance").then(function (a) { apCache = a || {}; renderAll(); }).catch(function () { });
-
   /* ------------------------------------------------------------ Start */
   var lastRender = 0, queued = false;
   function scheduleRender() {
@@ -348,14 +334,16 @@
   X.on(function (kind) {
     if (kind === "resize") { layout(); return; }
     if (kind === "live" || kind === "snapshot" || kind === "items") scheduleRender();
+    if (kind === "images") showAngle();
   });
   window.XewApp = {
     applySettings: function () {
       if (modeKey() !== mode) { location.reload(); return; }
       X.setScale(X.setting("uiScale", 100));
-      if (mode === "model") XewModel.setRotate(X.setting("autoRotate", true) !== false && X.setting("autoRotate", true) !== "false");
+      var r = X.setting("autoRotate", true);
+      rotate = r !== false && r !== "false";
     }
   };
   build();
-  X.start({ live: 500 });
+  X.start({ live: 500, images: mode === "model" });
 })();

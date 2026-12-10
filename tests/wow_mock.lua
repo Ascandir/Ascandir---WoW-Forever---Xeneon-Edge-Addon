@@ -10,7 +10,13 @@ function time() return 1765300000 end
 function GetLocale() return "deDE" end
 
 local timers = {}
-C_Timer = { After = function(d, fn) timers[#timers + 1] = fn end, NewTicker = function() return {} end }
+C_Timer = { After = function(d, fn) timers[#timers + 1] = fn end, NewTicker = function() return {} end,
+  NewTimer = function(d, fn)
+    local t = { cancelled = false }
+    function t:Cancel() self.cancelled = true end
+    timers[#timers + 1] = function() if not t.cancelled then fn() end end
+    return t
+  end }
 function RunTimers()
   local n = 0
   while #timers > 0 and n < 500 do
@@ -39,7 +45,7 @@ local function region(kind, parent)
   function r:IsShown() return self.shown end
   function r:SetParent(p) self.parent = p end
   function r:GetEffectiveScale() return 1 end
-  function r:SetColorTexture(cr, cg, cb, ca) self.color = { cr, cg, cb } self.tex = nil end
+  function r:SetColorTexture(cr, cg, cb, ca) self.color = { cr, cg, cb } self.alpha = ca or 1 self.tex = nil end
   function r:SetTexture(t) self.tex = t self.color = nil self.vc = nil end
   function r:SetTexCoord() end
   function r:SetVertexColor(cr, cg, cb) self.vc = { cr, cg, cb } end
@@ -61,12 +67,22 @@ local function region(kind, parent)
     if type(k) == "string" and k:match("^%u") then return function() end end
   end })
 end
-function CreateFrame(_, name, parent)
+function CreateFrame(ftype, name, parent)
   local f = region("frame", parent)
   if name then _G[name] = f end
   ALL_FRAMES[#ALL_FRAMES + 1] = f
+  if ftype == "PlayerModel" then
+    -- Platzhalter-Figur, damit der Test ein "Charakterbild" sieht (Farbe hängt vom Blickwinkel ab)
+    local body = f:CreateTexture()
+    f.body = body
+    function f:SetSize(w, h) self.w, self.h = w, h body:SetPoint("TOPLEFT", self, "TOPLEFT", w * 0.3, -h * 0.15) body:SetSize(w * 0.4, h * 0.7) end
+    function f:SetFacing(a) self.facing = a body:SetColorTexture(0.5 + 0.06 * a, 0.35, 0.25, 1) end
+  end
   return f
 end
+function CreateVector2D(x, y) return { x = x, y = y } end
+Enum = Enum or {}
+Enum.UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4 }
 
 -- Absolute Lage in UI-Einheiten (oben links = 0,0; y nach unten positiv)
 function AbsPos(r)
@@ -177,7 +193,18 @@ C_QuestLog = {
 C_Map = {
   GetBestMapForUnit = function() return 1431 end,
   GetPlayerMapPosition = function() return { GetXY = function() return 0.4321, 0.6789 end } end,
-  GetMapInfo = function(id) return { name = "Dämmerwald", parentMapID = 1415 } end,
+  GetMapInfo = function(id)
+    if id == 1415 then return { mapID = 1415, name = "Östliche Königreiche", parentMapID = 947, mapType = 2 } end
+    if id == 947 then return { mapID = 947, name = "Azeroth", parentMapID = 0, mapType = 1 } end
+    if id == 1429 then return { mapID = 1429, name = "Wald von Elwynn", parentMapID = 1415, mapType = 3 } end
+    return { mapID = id, name = "Dämmerwald", parentMapID = 1415, mapType = 3 }
+  end,
+  GetMapChildrenInfo = function(id) if id == 1415 then return { { mapID = 1431, mapType = 3 }, { mapID = 1429, mapType = 3 } } end return {} end,
+  GetWorldPosFromMapPos = function(id, v)
+    local b = ({ [1415] = { 4000, 4000, -4000, -8000 }, [1431] = { -1000, -1000, -2000, -2500 }, [1429] = { 0, 0, -1500, -2000 } })[id]
+    if not b then return nil end
+    return 1415 == id and 0 or 0, { x = b[1] + (b[3] - b[1]) * v.y, y = b[2] + (b[4] - b[2]) * v.x }
+  end,
   GetMapArtLayers = function() return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end,
   GetMapArtLayerTextures = function() local t = {} for i = 1, 12 do t[i] = 700000 + i end return t end,
 }

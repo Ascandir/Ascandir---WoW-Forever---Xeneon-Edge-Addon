@@ -23,10 +23,21 @@ namespace Ascandir.XeneonEdge
             core.TailCombatLog();
             Console.WriteLine("FRAMES " + ok + "/" + frames.Length + " SNAPSHOT " + (core.SnapshotJson != null) + " DIR " + core.ForeverDir);
             // Bildübertragungsseite (Karte) wie im Spiel ausschneiden
-            if (a.Length > 2 && File.Exists(a[2]))
-                using (var page = new Bitmap(a[2])) Console.WriteLine("CELLS " + string.Join(",", Strip.ExtractCells(page, 4, cal, core.MapDir)));
+            if (a.Length > 2 && Directory.Exists(a[2]))
+            {
+                var all = new System.Collections.Generic.List<string>();
+                var pages = Directory.GetFiles(a[2], "*.png"); Array.Sort(pages);
+                foreach (var pf in pages) using (var page = new Bitmap(pf)) all.AddRange(Strip.ExtractCells(page, 4, cal, core.MapDir));
+                Console.WriteLine("CELLS " + string.Join(",", all));
+            }
             Console.Out.Flush();
-            while (true) { Thread.Sleep(500); core.TailCombatLog(); }
+            // wie im Spiel: der Streifen kommt laufend, damit die Position "frisch" bleibt
+            var last = frames[frames.Length - 1];
+            while (true)
+            {
+                Thread.Sleep(500); core.TailCombatLog();
+                using (var b = new Bitmap(last)) core.ProcessStrip(b, b.Width, b.Height);
+            }
         }
     }
 }

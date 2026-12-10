@@ -19,7 +19,7 @@ namespace Ascandir.XeneonEdge
         public const int Records = 8;
         public const int Width = 8 * Row + 16;      // reicht bis Blockgröße 8
         public const int Height = 8 * Rows + 2;
-        public const long IdMap = 0xE0000000L, IdPortrait = 0xF1000000L, IdTalentBg = 0xF2000000L;
+        public const long IdMap = 0xE0000000L, IdPortrait = 0xF1000000L, IdTalentBg = 0xF2000000L, IdModel = 0xF3000000L;
         public const double MapDim = 0.4;   // so dunkel zeichnet das Addon Karten für die Aufnahme
 
         public class Record { public int Kind, Sub, Slot, Extra; public long Value; }
@@ -178,6 +178,7 @@ namespace Ascandir.XeneonEdge
 
         public static string NameForId(long id)
         {
+            if (id >= IdModel) return "model-" + (id - IdModel);
             if (id >= IdTalentBg) { long r = id - IdTalentBg; return "talentbg-" + (r / 16) + "-" + (r % 16); }
             if (id >= IdPortrait) return "portrait";
             if (id >= IdMap) return "map-" + (id - IdMap);
@@ -234,9 +235,15 @@ namespace Ascandir.XeneonEdge
                     int top = y + bs;
                     if (w <= 0 || h <= 0 || x + w > W || top + h > H) continue;
                     var name = NameForId(id);
-                    using (var crop = page.Clone(new Rectangle(x, top, w, h), PixelFormat.Format32bppArgb))
+                    using (var crop = new Bitmap(w, h, PixelFormat.Format32bppArgb))
                     {
+                        using (var gc = Graphics.FromImage(crop))
+                        {
+                            gc.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                            gc.DrawImage(page, new Rectangle(0, 0, w, h), new Rectangle(x, top, w, h), GraphicsUnit.Pixel);
+                        }
                         if (name.StartsWith("map-")) ApplyLut(crop, mapLut);
+                        else if (name.StartsWith("model-")) { ApplyLut(crop, mapLut); BlackToTransparent(crop); }
                         else if (lut != null) ApplyLut(crop, lut);
                         var file = Path.Combine(outDir, name + ".png");
                         var tmp = file + ".tmp";
@@ -249,6 +256,29 @@ namespace Ascandir.XeneonEdge
                 }
             }
             return names;
+        }
+
+        // Schwarzer Hintergrund des Charakterbilds -> durchsichtig (weicher Übergang an den Kanten)
+        static void BlackToTransparent(Bitmap bmp)
+        {
+            var rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
+            var data = bmp.LockBits(rect, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+            try
+            {
+                var row = new byte[bmp.Width * 4];
+                for (int y = 0; y < bmp.Height; y++)
+                {
+                    var ptr = new IntPtr(data.Scan0.ToInt64() + (long)y * data.Stride);
+                    Marshal.Copy(ptr, row, 0, row.Length);
+                    for (int x = 0; x < row.Length; x += 4)
+                    {
+                        int m = Math.Max(row[x], Math.Max(row[x + 1], row[x + 2]));
+                        row[x + 3] = (byte)(m <= 6 ? 0 : (m >= 30 ? 255 : (m - 6) * 255 / 24));
+                    }
+                    Marshal.Copy(row, 0, ptr, row.Length);
+                }
+            }
+            finally { bmp.UnlockBits(data); }
         }
 
         static void ApplyLut(Bitmap bmp, byte[][] lut)

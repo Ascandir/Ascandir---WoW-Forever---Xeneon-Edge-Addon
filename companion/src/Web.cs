@@ -268,6 +268,15 @@ namespace Ascandir.XeneonEdge
                     if (!first) sb.Append(','); first = false;
                     sb.Append('"').Append(kv.Key).Append("\":[").Append(kv.Value[0]).Append(',').Append(kv.Value[1]).Append(',').Append(kv.Value[2]).Append(']');
                 }
+                sb.Append("},\"bounds\":{");
+                first = true;
+                foreach (var kv in s.Bounds)
+                {
+                    var b = kv.Value;
+                    if (b[1] == int.MinValue || b[2] == int.MinValue || b[3] == int.MinValue || b[4] == int.MinValue) continue;
+                    if (!first) sb.Append(','); first = false;
+                    sb.Append('"').Append(kv.Key).Append("\":[").Append(b[0]).Append(',').Append(b[1]).Append(',').Append(b[2]).Append(',').Append(b[3]).Append(',').Append(b[4]).Append(']');
+                }
                 sb.Append("},\"quests\":[");
                 first = true;
                 for (int i = 1; i < s.Quests.Length; i++)
