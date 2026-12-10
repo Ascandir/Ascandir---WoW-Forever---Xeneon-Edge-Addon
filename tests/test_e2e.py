@@ -36,7 +36,13 @@ assert g.AscandirXEW_Settings.rate == 0.2 and g.AscandirXEW_Settings.block == 4
 
 def render(w=PHYS_W, h=PHYS_H):
     img = Image.new("RGB", (w, h), (40, 60, 80)); d = ImageDraw.Draw(img); unit = 768 / PHYS_H
-    for r in list(g.ALL_FRAMES.values()):
+    RANK = {"FULLSCREEN_DIALOG": 5, "TOOLTIP": 6}
+    def rank(r):
+        while r is not None:
+            if r.strata: return RANK.get(r.strata, 1)
+            r = r.parent
+        return 0
+    for r in sorted(list(g.ALL_FRAMES.values()), key=rank):   # wie im Spiel: höhere Ebene obenauf (Python sortiert stabil)
         if r.kind != "tex" or not g.IsVisible(r): continue
         if r.all and r.parent and not r.point:   # SetAllPoints: so groß wie der Elternrahmen
             x, y = g.AbsPos(r.parent); rw, rh = r.parent.w, r.parent.h
@@ -112,7 +118,54 @@ errs = lua.eval("function(ns) return ns.Capture.errors end")(ns)
 assert errs == 0, "Bildfehler: %s" % errs
 assert any("übertragen" in str(p_) for p_ in g.PRINTS.values()), list(g.PRINTS.values())[-5:]
 assert not g.AscandirXEW_CapturePage.shown, "Übertragungsfenster muss danach verschwinden"
-frames(90)
+
+# ---------------------------------------------------------------- OpenMap (nachgebaute Schnittstelle)
+lua.execute("""
+  local RECT = { [1415] = { 0.50, 0.20, 0.90, 0.80 }, [1431] = { 0.60, 0.50, 0.68, 0.60 }, [1429] = { 0.58, 0.40, 0.70, 0.52 } }
+  local view = { 0.5, 0.5, 1 }
+  WorldMapFrame = CreateFrame("Frame", nil, nil)
+  WorldMapFrame.shown = false
+  local sc = CreateFrame("Frame", nil, nil)
+  sc:SetPoint("TOPLEFT", nil, "TOPLEFT", 300, -150) sc:SetSize(800, 520)
+  function sc:GetLeft() return 300 end
+  function sc:GetRight() return 1100 end
+  function sc:GetTop() return 768 - 150 end
+  function sc:GetBottom() return 768 - 670 end
+  WorldMapFrame.ScrollContainer = sc
+  -- "Kartenbild" von OpenMap: Farbe hängt vom Ausschnitt ab
+  local art = sc:CreateTexture()
+  art:SetPoint("TOPLEFT", sc, "TOPLEFT", 0, 0) art:SetSize(800, 520)
+  local pin = { a = 1 } function pin:GetAlpha() return self.a end function pin:SetAlpha(a) self.a = a end
+  OM_PIN = pin
+  function WorldMapFrame:EnumeratePinsByTemplate() local done = false return function() if done then return nil end done = true return pin end end
+  function ShowUIPanel(f) f.shown = true end
+  function HideUIPanel(f) f.shown = false end
+  OM_HELD = false
+  OpenMapAPI = { major = 1, version = 6,
+    IsStitched = function() return true end,
+    WorldFromMap = function(id, x, y) local r = RECT[id] if not r then return nil end return r[1] + (r[3] - r[1]) * x, r[2] + (r[4] - r[2]) * y end,
+    GetView = function() return view[1], view[2], view[3] end,
+    ShowWorld = function(u, v, z) view = { u, v, z or view[3] } art:SetColorTexture(0.2 + u * 0.6, 0.3 + v * 0.5, 0.35, 1) return true end,
+    HoldWindow = function(owner, on) OM_HELD = on end,
+  }
+""")
+g.SlashCmdList["ASCANDIRXEW"]("openmap")
+assert running(ns), "OpenMap-Übertragung startet nicht: %s" % list(g.PRINTS.values())[-3:]
+seen_om = set(); om_tiles = 0
+for step in range(2000):
+    sig = lua.eval("function(ns) return ns.Capture.signal end")(ns)
+    if sig and sig.token not in seen_om:
+        seen_om.add(sig.token); om_tiles += 1
+        strip.scripts["OnUpdate"](strip, 0.25)
+        shot = render(); crop = shot.crop((sig.l, sig.t, sig.l + sig.w, sig.t + sig.h))
+        if om_tiles == 1: crop.save(os.path.join(OUT, "ompage_sdr.png"))
+        hdr(crop).save(os.path.join(PAGES, "om%02d.png" % om_tiles))
+    if not running(ns) or not g.StepTimer(): break
+assert not running(ns), "OpenMap-Übertragung bleibt hängen"
+assert om_tiles >= 2, om_tiles
+assert not g.OM_HELD and not g.WorldMapFrame.shown and g.OM_PIN.a == 1, "Kartenfenster muss danach zurückgegeben werden"
+print("OpenMap: %d Kacheln aufgenommen" % om_tiles)
+frames(140)
 print("Addon: %d Live-Datensätze, %d Streifen" % (lua.eval("function(ns) return ns.Records.Count() end")(ns), n))
 
 # Live-Änderung: neuer Gegenstand in Tasche 1, Platz 3
@@ -177,6 +230,7 @@ try:
     print("App:", line.strip().replace("\n", " | "))
     assert "FRAMES" in line and "SNAPSHOT True" in line and "map-1431" in line and "map-1415" in line, line
     for i in range(8): assert "model-%d" % i in line, ("Charakterbild fehlt", i, line)
+    assert line.count("om-") == om_tiles, ("OpenMap-Kacheln", line)
     fig = Image.open(os.path.join(DATA, "karten", "model-0.png"))
     assert fig.mode == "RGBA" and fig.getpixel((2, 2))[3] == 0 and fig.getpixel((fig.width // 2, fig.height // 2))[3] == 255, "Hintergrund muss durchsichtig sein"
     got = Image.open(os.path.join(DATA, "karten", "map-1431.png")).convert("RGB")
@@ -188,6 +242,7 @@ try:
     raw = ImageStat.Stat(ImageChops.difference(page.convert("RGB").crop((8, 12, 8 + got.size[0], 12 + got.size[1])), ref_crop)).mean
     print("Kartenfarben: Abweichung ohne Korrektur %s, mit Korrektur %s" % ([round(v) for v in raw], [round(v) for v in err]))
     assert max(err) < 6, err   # dank Abdunklung schneidet HDR nichts mehr ab
+    time.sleep(1.5)   # Harness speist den Streifen laufend nach (Position "frisch")
     live = json.loads(urllib.request.urlopen("http://localhost:47800/live").read())
     assert live["ident"] == {"race": 1, "class": 1, "sex": 2}, live["ident"]
     assert live["equip"]["5"]["id"] == 10005 and live["equip"]["16"]["id"] == 10016 and live["equip"]["2"] is None
@@ -198,6 +253,9 @@ try:
     assert live["rep"]["530"] == [4115, 5] and live["skills"]["2"] == [75, 150, 0], (live["rep"], live["skills"])
     assert len(live["quests"]) == 2 and live["quests"][0]["obj"][0] == [3, 8, 0] and live["quests"][1]["flags"] & 1
     assert live["live"]["map"] == 1431 and live["live"]["money"] == 1234567
+    om = live["om"]
+    assert abs(om["ratio"] - 1.5 * 0.10 / 0.08) < 0.01, om["ratio"]
+    assert len(om["tiles"]) == om_tiles and om["zones"]["1431"] == [0.6, 0.5, 0.68, 0.6], (len(om["tiles"]), om["zones"])
     assert live["bounds"]["1431"] == [1415, -1000, -1000, -2000, -2500] and live["bounds"]["1415"] == [1415, 4000, 4000, -4000, -8000], live.get("bounds")
     cl = json.loads(urllib.request.urlopen("http://localhost:47800/combatlog?after=-1").read())
     assert len(cl["lines"]) == 9, len(cl["lines"])
@@ -243,8 +301,8 @@ try:
             assert "Allgemein" in pg.locator(".info").inner_text()
             pg.screenshot(path=os.path.join(OUT, "w_modus_%s.png" % modus.replace(" ", "_")))
             pg.close()
-        # Karte: nahtlos (OpenMap-Stil, Standard) und einzelne Zone
-        for stil, seam in [("Nahtlos (OpenMap-Stil)", True), ("Einzelne Zone", False)]:
+        # Karte: OpenMap-Kacheln (Standard), nahtlos aus WoW-Karten, einzelne Zone
+        for stil, seam in [("OpenMap-Karte", True), ("Nahtlos (WoW-Karten)", True), ("Einzelne Zone", False)]:
             pg = b.new_page(viewport={"width": 840, "height": 696})
             errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.add_init_script("window.anzeige = 'Karte'; window.kartenStil = %r; window.iCUE_initialized = true;" % stil)
@@ -253,7 +311,10 @@ try:
             assert not errs, errs
             plus = pg.locator(".map-zoom .wow-btn", has_text="+")
             assert plus.is_visible() == seam, (stil, plus.is_visible())
-            if seam:
+            if stil == "OpenMap-Karte":
+                assert "OpenMap" in pg.locator(".titlebar").inner_text(), pg.locator(".titlebar").inner_text()
+                pg.screenshot(path=os.path.join(OUT, "w_karte_openmap.png"))
+            elif seam:
                 assert "Östliche Königreiche" in pg.locator(".titlebar").inner_text()
                 pg.screenshot(path=os.path.join(OUT, "w_karte_nahtlos.png"))
                 plus.click(); pg.wait_for_timeout(300)
@@ -263,6 +324,19 @@ try:
             else:
                 pg.screenshot(path=os.path.join(OUT, "w_karte_zone.png"))
             pg.close()
+        # Ansicht-Buttons unten: Wechsel per Touch, aktive Ansicht markiert
+        pg = b.new_page(viewport={"width": 1688, "height": 696})
+        pg.add_init_script("window.anzeige = 'Charakter'; window.iCUE_initialized = true;")
+        pg.goto("http://localhost:47800/widget/wow/index.html")
+        pg.wait_for_timeout(1500)
+        assert pg.locator("#viewNav .nav-btn").count() == 5 and "Charakter" in pg.locator(".nav-btn.active").inner_text()
+        pg.screenshot(path=os.path.join(OUT, "w_nav_char.png"))
+        pg.locator(".nav-btn", has_text="Karte").click(); pg.wait_for_timeout(1800)
+        assert "Karte" in pg.locator(".nav-btn.active").inner_text() and pg.locator(".map-canvas").count() == 1
+        pg.locator(".nav-btn", has_text="Taschen").click(); pg.wait_for_timeout(1800)
+        assert pg.locator(".bag-slot").count() > 0
+        pg.screenshot(path=os.path.join(OUT, "w_nav_taschen.png"))
+        pg.close()
         # wie in iCUE: Ansicht kommt aus der Widget-Einstellung "anzeige"
         pg = b.new_page(viewport={"width": 840, "height": 696})
         pg.add_init_script("window.anzeige = 'Quests'; window.iCUE_initialized = true;")

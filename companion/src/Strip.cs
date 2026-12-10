@@ -19,7 +19,7 @@ namespace Ascandir.XeneonEdge
         public const int Records = 8;
         public const int Width = 8 * Row + 16;      // reicht bis Blockgröße 8
         public const int Height = 8 * Rows + 2;
-        public const long IdMap = 0xE0000000L, IdPortrait = 0xF1000000L, IdTalentBg = 0xF2000000L, IdModel = 0xF3000000L;
+        public const long IdMap = 0xE0000000L, IdPortrait = 0xF1000000L, IdTalentBg = 0xF2000000L, IdModel = 0xF3000000L, IdOmTile = 0xF4000000L;
         public const double MapDim = 0.4;   // so dunkel zeichnet das Addon Karten für die Aufnahme
 
         public class Record { public int Kind, Sub, Slot, Extra; public long Value; }
@@ -178,6 +178,7 @@ namespace Ascandir.XeneonEdge
 
         public static string NameForId(long id)
         {
+            if (id >= IdOmTile) return "om-" + (id - IdOmTile);
             if (id >= IdModel) return "model-" + (id - IdModel);
             if (id >= IdTalentBg) { long r = id - IdTalentBg; return "talentbg-" + (r / 16) + "-" + (r % 16); }
             if (id >= IdPortrait) return "portrait";
@@ -242,7 +243,7 @@ namespace Ascandir.XeneonEdge
                             gc.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
                             gc.DrawImage(page, new Rectangle(0, 0, w, h), new Rectangle(x, top, w, h), GraphicsUnit.Pixel);
                         }
-                        if (name.StartsWith("map-")) ApplyLut(crop, mapLut);
+                        if (name.StartsWith("map-") || name.StartsWith("om-")) ApplyLut(crop, mapLut);
                         else if (name.StartsWith("model-")) { ApplyLut(crop, mapLut); BlackToTransparent(crop); }
                         else if (lut != null) ApplyLut(crop, lut);
                         var file = Path.Combine(outDir, name + ".png");

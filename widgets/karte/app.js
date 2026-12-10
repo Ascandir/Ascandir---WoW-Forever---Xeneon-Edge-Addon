@@ -19,7 +19,13 @@
   var ctx = canvas.getContext("2d");
   var trail = {}, imgCache = {};
 
-  function seamless() { return String(X.setting("kartenStil", "Nahtlos (OpenMap-Stil)")).indexOf("Zone") < 0; }
+  function styleKey() {
+    var v = String(X.setting("kartenStil", "OpenMap-Karte"));
+    if (v.indexOf("Zone") >= 0) return "zone";
+    if (v.indexOf("OpenMap-Karte") >= 0) return "om";
+    return "seam";
+  }
+  function seamless() { return styleKey() !== "zone"; }
 
   /* ---------------------------------------------------------------- Bedienung */
   // Zonen-Stil: feste Stufen. Nahtlos: freier Zoom (Bildschirmpixel je Kontinentbreite) + Verschieben.
@@ -313,13 +319,56 @@
     return imgKeyCache.key;
   }
 
+  /* ---------------------------------------------------------------- OpenMap-Karte (abfotografierte Kacheln) */
+  // Raum: OpenMaps nahtlose Welt, u/v = 0..1. Bildschirm: 1 u = scale px, 1 v = scale / ratio px.
+  function drawOpenMap(p, cw, ch) {
+    var om = S.live && S.live.om;
+    if (!om || !om.ratio || !om.zones) return false;
+    var z = om.zones[p.map];
+    if (!z) return false;
+    var tiles = Object.keys(om.tiles || {});
+    if (!tiles.length) return false;
+    var ratio = om.ratio;
+    view.aspect = ratio;
+    if (view.cont !== "om") { view.cont = "om"; view.scale = 0; view.follow = true; }
+    var me = p.x != null ? [z[0] + (z[2] - z[0]) * p.x, z[1] + (z[3] - z[1]) * p.y] : [(z[0] + z[2]) / 2, (z[1] + z[3]) / 2];
+    if (!view.scale) {
+      var zw = Math.abs(z[2] - z[0]) || 0.05, zh = Math.abs(z[3] - z[1]) || 0.05;
+      view.scale = Math.min(cw / zw, ch * ratio / zh);
+    }
+    if (view.follow) { view.cx = me[0]; view.cy = me[1]; }
+    var sx = view.scale, sy = view.scale / ratio;
+    var ox = cw / 2 - view.cx * sx, oy = ch / 2 - view.cy * sy;
+    ctx.fillStyle = "#1d2a33"; ctx.fillRect(0, 0, cw, ch);
+    ctx.imageSmoothingQuality = "high";
+    var missing = 0;
+    tiles.forEach(function (k) {
+      var r = om.tiles[k], img = image(X.imageUrl("om-" + k));
+      var x0 = ox + r[0] * sx, y0 = oy + r[1] * sy, w = (r[2] - r[0]) * sx, h = (r[3] - r[1]) * sy;
+      if (x0 > cw || y0 > ch || x0 + w < 0 || y0 + h < 0) return;
+      if (img) ctx.drawImage(img, x0, y0, w, h); else missing++;
+    });
+    var zoneName = mapName(p.map) || "Karte " + p.map;
+    setTitle(zoneName + " · OpenMap", p);
+    function toScreen(map, x, y) {
+      var r = om.zones[map];
+      if (!r) return null;
+      return [ox + (r[0] + (r[2] - r[0]) * x) * sx, oy + (r[1] + (r[3] - r[1]) * y) * sy];
+    }
+    overlays(toScreen, p.map, Math.min(cw, ch));
+    if (p.x != null) arrow(ox + me[0] * sx, oy + me[1] * sy, p.facing, Math.max(10, Math.min(cw, ch) * 0.035));
+    followBtn.classList.toggle("active", view.follow);
+    hint.hidden = true;
+    return true;
+  }
+
   /* ---------------------------------------------------------------- Zeichnen */
   var lastDraw = "";
   function draw() {
     var dpr = window.devicePixelRatio || 1, cw = wrap.clientWidth, ch = wrap.clientHeight;
     var p = pos(), seam = seamless();
     var key = [cw, ch, seam, zoneZoom, view.scale, view.cx, view.cy, view.follow, p && p.map, p && p.x, p && p.y, p && p.facing,
-      imgKey(), S.snapshotTime, S.live && S.live.v].join("|");
+      imgKey(), S.snapshotTime, S.live && S.live.v, styleKey()].join("|");
     if (key === lastDraw) return;
     lastDraw = key;
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
@@ -336,8 +385,19 @@
       return;
     }
     addTrail(p);
-    var drewSeam = seam && drawSeamless(p, cw, ch);
-    if (!drewSeam) drawZone(p, cw, ch);
+    var st = styleKey(), drewSeam = false;
+    if (st === "om") {
+      drewSeam = drawOpenMap(p, cw, ch);
+      if (!drewSeam) {
+        drewSeam = drawSeamless(p, cw, ch);
+        if (!drewSeam) drawZone(p, cw, ch);
+        hint.innerHTML = "OpenMap-Karte fehlt noch – im Spiel <b>/xew openmap</b>.";
+        hint.hidden = false;
+      }
+    } else {
+      drewSeam = seam && drawSeamless(p, cw, ch);
+      if (!drewSeam) drawZone(p, cw, ch);
+    }
     zoneBtns.forEach(function (b) { b.hidden = drewSeam; });
     seamBtns.forEach(function (b) { b.hidden = !drewSeam; });
   }

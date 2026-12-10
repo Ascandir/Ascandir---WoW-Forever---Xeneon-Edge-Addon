@@ -146,6 +146,8 @@ local function build()
   y = y - 36
   button(c, "Ganzen Kontinent übertragen (nahtlose Karte)", 20, y, 430, function() ns.CaptureContinent() end)
   y = y - 36
+  button(c, "OpenMap-Karte des Kontinents übertragen", 20, y, 430, function() ns.CaptureOpenMap() end)
+  y = y - 36
 
   y = header(c, "Charakterbild", y)
   y = checkbox(c, "autoModel", "Charakterbild automatisch aufnehmen",

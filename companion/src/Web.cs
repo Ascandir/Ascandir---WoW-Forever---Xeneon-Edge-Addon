@@ -277,6 +277,20 @@ namespace Ascandir.XeneonEdge
                     if (!first) sb.Append(','); first = false;
                     sb.Append('"').Append(kv.Key).Append("\":[").Append(b[0]).Append(',').Append(b[1]).Append(',').Append(b[2]).Append(',').Append(b[3]).Append(',').Append(b[4]).Append(']');
                 }
+                sb.Append("},\"om\":{\"ratio\":").Append(Json.Num(s.OmRatio));
+                foreach (var part in new[] { "tiles", "zones" })
+                {
+                    sb.Append(",\"").Append(part).Append("\":{");
+                    first = true;
+                    foreach (var kv in part == "tiles" ? s.OmTiles : s.OmZones)
+                    {
+                        var a = kv.Value;
+                        if (double.IsNaN(a[0]) || double.IsNaN(a[1]) || double.IsNaN(a[2]) || double.IsNaN(a[3])) continue;
+                        if (!first) sb.Append(','); first = false;
+                        sb.Append('"').Append(kv.Key).Append("\":[").Append(Json.Num(a[0])).Append(',').Append(Json.Num(a[1])).Append(',').Append(Json.Num(a[2])).Append(',').Append(Json.Num(a[3])).Append(']');
+                    }
+                    sb.Append('}');
+                }
                 sb.Append("},\"quests\":[");
                 first = true;
                 for (int i = 1; i < s.Quests.Length; i++)

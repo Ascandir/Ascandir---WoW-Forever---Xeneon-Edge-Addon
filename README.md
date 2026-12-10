@@ -6,7 +6,7 @@ Ein Widget **„WoW Forever“** für die **Corsair Xeneon Edge**, das live zeig
 |---|---|
 | **Charakter** | Charakterfenster wie im Spiel: Charakterbild aus dem Spiel (8 Blickwinkel, per Wischen drehbar), Ausrüstung mit Gegenstandsstufe, Reiter für **Werte, Ruf, Fertigkeiten, Währungen** |
 | **Taschen** | alle Taschen live in einem Raster, Bank vom letzten Besuch |
-| **Karte** | **Nahtlos im OpenMap-Stil** (Kontinent mit allen Zonen, frei verschieb- und zoombar) oder einzelne Zone – mit Live-Position, Blickrichtung, Laufspur und Quest-Markierungen |
+| **Karte** | **OpenMap-Karte** (OpenMaps echte nahtlose Karte, kachelweise übertragen), **nahtlos aus WoW-Karten** oder einzelne Zone – frei verschieb- und zoombar, mit Live-Position, Blickrichtung, Laufspur und Quest-Markierungen |
 | **Damage-Meter** | Schaden und Heilung der Gruppe live, pro Kampf und gesamt |
 | **Quests** | Questlog live mit Fortschritt, abgeschlossen und verfolgt |
 
@@ -43,6 +43,7 @@ WoW lässt Addons nichts nach außen schicken und keine Dateien schreiben (auße
 |---|---|
 | `/xew karte` | Karte der aktuellen Zone (neu) übertragen |
 | `/xew kontinent` | alle Zonen des Kontinents übertragen (für die nahtlose Karte, ca. 30 Sekunden) |
+| `/xew openmap` | OpenMaps Karte des Kontinents übertragen (Karten-Stil „OpenMap-Karte“, braucht das Addon OpenMap) |
 | `/xew bild` | Charakterbild neu aufnehmen |
 | `/xew stopp` | laufende Bildübertragung abbrechen |
 | `/xew autokarte` | neue Zonen automatisch übertragen (an/aus, Standard: an) |
@@ -54,6 +55,8 @@ WoW lässt Addons nichts nach außen schicken und keine Dateien schreiben (auße
 ## Gut zu wissen
 
 - **Live-Streifen:** Nichts darf die linke obere Ecke von WoW verdecken. **HDR funktioniert** (Windows-HDR und HDR im Spiel): Der Streifen trägt einen Graukeil mit, die App misst ihn in jedem Bild und liest die Daten relativ dazu. Kartenbilder werden dabei auf ihre normalen Farben zurückgerechnet.
+- **OpenMap-Karte:** `/xew openmap` öffnet kurz die Weltkarte, schiebt OpenMaps Ansicht Stück für Stück über den Kontinent (über OpenMaps offizielle Schnittstelle `OpenMapAPI`) und fotografiert jede Kachel. Danach kommt die Weltkarte wieder an ihren Platz. Symbole, die OpenMap gerade zeigt (Städte, Questie-Symbole), sind mit im Bild; dein Pfeil wird dafür kurz ausgeblendet.
+- **Ansicht-Buttons:** Unten im Widget wechselst du per Touch zwischen Charakter, Taschen, Karte, Damage-Meter und Quests (abschaltbar in den Widget-Einstellungen).
 - **Nahtlose Karte:** Zonen, die noch nie übertragen wurden, zeigen nur die gröbere Kontinentkarte. `/xew kontinent` holt alle auf einmal. An den Zonengrenzen überlappen sich die Zonenbilder leicht.
 - **Namen neuer Gegenstände und Quests** holt die App von Wowhead. Die Questzieltexte kommen beim nächsten Login oder mit `/xew sync`.
 - **Andere Addons** (OpenMap, Questie, Baganator, FlareUI): Das Addon liest nur Daten und verändert keine fremden Fenster.

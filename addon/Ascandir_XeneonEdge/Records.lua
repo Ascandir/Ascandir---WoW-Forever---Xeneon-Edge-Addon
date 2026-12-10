@@ -11,6 +11,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 Records.KIND_BAGSLOT, Records.KIND_BAGSIZE, Records.KIND_EQUIP, Records.KIND_STAT, Records.KIND_IDENT = 1, 2, 3, 4, 5
 Records.KIND_REP, Records.KIND_SKILL, Records.KIND_QUEST, Records.KIND_BOUNDS = 6, 7, 8, 9
+Records.KIND_OMTILE, Records.KIND_OMZONE = 10, 11
 
 local data = {}      -- key -> { k, sub, slot, value, extra }
 local order = {}     -- Schlüssel in fester Reihenfolge (Rundlauf)
@@ -273,6 +274,58 @@ function Records.ScanBounds()
   end
 end
 
+------------------------------------------------------------------------
+-- OpenMap: Lage der abfotografierten Kacheln und der Zonen auf OpenMaps nahtloser Welt (u, v = 0..1)
+-- Koordinate -> (Wert + 0,5) * 2e9, damit auch knapp außerhalb von 0..1 passt
+------------------------------------------------------------------------
+local function encUV(v) return floor((max(-0.5, min(1.6, v)) + 0.5) * 2e9) end
+
+function Records.SetOMRatio(ratio)
+  set(Records.KIND_OMTILE, 0, 0, floor(ratio * 1e6 + 0.5), 0)
+end
+
+function Records.SetOMTile(slot, u0, v0, u1, v1)
+  set(Records.KIND_OMTILE, 0, slot, encUV(u0), 0)
+  set(Records.KIND_OMTILE, 1, slot, encUV(v0), 0)
+  set(Records.KIND_OMTILE, 2, slot, encUV(u1), 0)
+  set(Records.KIND_OMTILE, 3, slot, encUV(v1), 0)
+end
+
+local omSlot, omCount = {}, 0
+function Records.SetOMZone(mapID, u0, v0, u1, v1)
+  if not mapID or mapID <= 0 or mapID > 4095 then return end
+  local slot = omSlot[mapID]
+  if not slot then
+    if omCount >= 255 then return end
+    omCount = omCount + 1
+    slot = omCount
+    omSlot[mapID] = slot
+  end
+  set(Records.KIND_OMZONE, 0, slot, encUV(u0), mapID)
+  set(Records.KIND_OMZONE, 1, slot, encUV(v0), mapID)
+  set(Records.KIND_OMZONE, 2, slot, encUV(u1), mapID)
+  set(Records.KIND_OMZONE, 3, slot, encUV(v1), mapID)
+end
+
+-- aktuelle Zone und ihr Kontinent, falls OpenMap da ist (für die Live-Position auf den Kacheln)
+function Records.ScanOMZones()
+  local OM = OpenMapAPI
+  if not (OM and OM.major == 1 and OM.WorldFromMap) then return end
+  local mapID = safe(C_Map.GetBestMapForUnit, "player")
+  if not mapID then return end
+  local function one(id)
+    local u0, v0 = OM.WorldFromMap(id, 0, 0)
+    local u1, v1 = OM.WorldFromMap(id, 1, 1)
+    if num(u0) and num(v0) and num(u1) and num(v1) then Records.SetOMZone(id, u0, v0, u1, v1) end
+  end
+  pcall(one, mapID)
+  local cont = Records.ContinentOf(mapID)
+  if cont then
+    pcall(one, cont)
+    for _, z in ipairs(Records.ZonesOf(cont)) do pcall(one, z) end
+  end
+end
+
 function Records.ScanAll()
   pcall(Records.ScanIdentity)
   pcall(Records.ScanBags)
@@ -282,6 +335,7 @@ function Records.ScanAll()
   pcall(Records.ScanSkills)
   pcall(Records.ScanQuests)
   pcall(Records.ScanBounds)
+  pcall(Records.ScanOMZones)
 end
 
 ------------------------------------------------------------------------

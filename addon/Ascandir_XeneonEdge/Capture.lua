@@ -23,6 +23,7 @@ local MAP_DIM = 0.4
 local ID_PORTRAIT = 0xF1000000
 local ID_TALENTBG = 0xF2000000
 local ID_MODEL = 0xF3000000   -- Charakterbild, + Blickwinkel 0-7
+local ID_OMTILE = 0xF4000000  -- OpenMap-Kachel, + Platz 1-250
 
 Capture.ID_MAP, Capture.ID_PORTRAIT, Capture.ID_TALENTBG, Capture.ID_MODEL = ID_MAP, ID_PORTRAIT, ID_TALENTBG, ID_MODEL
 
@@ -432,5 +433,251 @@ function Capture.TalentBGCells(classID, trees)
   return list
 end
 
+
+------------------------------------------------------------------------
+-- OpenMap: die nahtlose Karte von OpenMap kachelweise abfotografieren.
+-- Nutzt nur OpenMaps offizielle Schnittstelle (OpenMapAPI): Fenster festhalten (HoldWindow),
+-- Ansicht verschieben (ShowWorld), Ansicht lesen (GetView), Weltkoordinaten (WorldFromMap).
+-- Über dem Kartenbereich liegt dabei kurz eine dunkle Fläche (HDR-Schutz) und darüber der Farbcode.
+------------------------------------------------------------------------
+local omDim, omState
+
+function Capture.OpenMapReady()
+  local OM = OpenMapAPI
+  return OM and OM.major == 1 and OM.ShowWorld and OM.GetView and OM.WorldFromMap and OM.HoldWindow and true or false
+end
+
+local function scRect()
+  local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
+  if not sc or not sc:GetLeft() then return nil end
+  local es, u = sc:GetEffectiveScale(), unit()
+  local _, physH = GetPhysicalScreenSize()
+  local l = ceil(sc:GetLeft() * es / u)
+  local r = floor(sc:GetRight() * es / u)
+  local t = ceil(physH - sc:GetTop() * es / u)
+  local b = floor(physH - sc:GetBottom() * es / u)
+  return l, t, r - l, b - t
+end
+
+local function omRestore()
+  local st = omState
+  omState = nil
+  if omDim then omDim:Hide() end
+  if not st then return end
+  for pin, a in pairs(st.pins or {}) do pcall(pin.SetAlpha, pin, a) end
+  local OM = OpenMapAPI
+  if OM then
+    if st.view then pcall(OM.ShowWorld, st.view[1], st.view[2], st.view[3]) end
+    pcall(OM.HoldWindow, ADDON, false)
+  end
+  if not st.wasShown and WorldMapFrame and WorldMapFrame:IsShown() and not InCombatLockdown() then
+    pcall(HideUIPanel, WorldMapFrame)
+  end
+end
+
+local function omFinish(msg)
+  omRestore()
+  finish(msg)
+end
+Capture.OpenMapFinish = omFinish
+
+-- Zone -> Ausschnitt auf OpenMaps Welt; Welt-Seitenverhältnis aus dem Kartenbild einer Zone
+local function omZoneRect(OM, id)
+  local u0, v0 = OM.WorldFromMap(id, 0, 0)
+  local u1, v1 = OM.WorldFromMap(id, 1, 1)
+  if type(u0) ~= "number" or type(u1) ~= "number" or type(v0) ~= "number" or type(v1) ~= "number" then return nil end
+  if u1 == u0 or v1 == v0 then return nil end
+  return u0, v0, u1, v1
+end
+
+local function omShoot(tiles, index)
+  local st = omState
+  if not running or not st then return end
+  if InCombatLockdown() then omFinish("OpenMap-Übertragung abgebrochen (Kampf).") return end
+  local tile = tiles[index]
+  if not tile then
+    local n = #tiles
+    omFinish(("OpenMap-Karte übertragen (%d Kachel%s)."):format(n, n == 1 and "" or "n"))
+    return
+  end
+  local OM = OpenMapAPI
+  OM.ShowWorld(tile.u, tile.v, st.zoom)
+  local waited = 0
+  local function check()
+    if not running or omState ~= st then return end
+    local u, v, z = OM.GetView()
+    local close = u and math.abs(u - tile.u) < 0.0005 and math.abs(v - tile.v) < 0.0005 and math.abs(z - st.zoom) / st.zoom < 0.01
+    if not close and waited < 3 then
+      waited = waited + 0.1
+      C_Timer.After(0.1, check)
+      return
+    end
+    -- Texturen nachladen lassen, dann tatsächliche Ansicht lesen und Kachel zeigen
+    C_Timer.After(0.7, function()
+      if not running or omState ~= st then return end
+      local cu, cv, cz = OM.GetView()
+      if not cu then omFinish("OpenMap zeigt seine Karte nicht mehr.") return end
+      local fit = min(st.w, st.h * st.ratio)
+      local eu = st.w / (cz * fit)
+      local ev = st.h / (cz * fit) * st.ratio
+      ns.Records.SetOMTile(tile.slot, cu - eu / 2, cv - ev / 2, cu + eu / 2, cv + ev / 2)
+      -- Farbcode direkt über dem Kartenbereich
+      ensurePage()
+      releaseAll()
+      local u = unit()
+      page:ClearAllPoints()
+      page:SetPoint("TOPLEFT", nil, "TOPLEFT", st.l * u, -(st.t - B) * u)
+      page:SetSize(st.w * u, B * u)
+      drawCode(0, 0, ID_OMTILE + tile.slot, st.w, st.h)
+      page:Show()
+      tokenCounter = (tokenCounter % 255) + 1
+      local _, physH = GetPhysicalScreenSize()
+      -- etwas Rand um Code und Bild: die App sucht den Erkennungsblock mit freiem Pixel links und oben
+      Capture.signal = { token = tokenCounter, l = st.l - 2, t = st.t - B - 1, w = st.w + 4, h = min(st.h + B + 4, physH - (st.t - B - 1)) }
+      C_Timer.After(HOLD_TIME, function()
+        Capture.signal = nil
+        omShoot(tiles, index + 1)
+      end)
+    end)
+  end
+  C_Timer.After(0.2, check)
+end
+
+function Capture.RunOpenMap(mapID, cont, zones)
+  B = ns.Pixel.BLOCK or 4
+  local OM = OpenMapAPI
+  if not Capture.OpenMapReady() then print("|cffd4af37Xeneon Edge:|r OpenMap ist nicht geladen (oder zu alt).") return end
+  if running then print("|cffd4af37Xeneon Edge:|r Übertragung läuft bereits.") return end
+  if InCombatLockdown() then print("|cffd4af37Xeneon Edge:|r Nicht im Kampf.") return end
+  if AscandirXEW_Settings.pixel == false then
+    print("|cffd4af37Xeneon Edge:|r Der Pixel-Streifen ist aus (/xew pixel). Ohne ihn sieht die App nichts.")
+    return
+  end
+  running = true
+  Capture.errors = 0
+  local wasShown = WorldMapFrame:IsShown()
+  omState = { wasShown = wasShown, pins = {} }
+  local st = omState
+  if not wasShown then ShowUIPanel(WorldMapFrame) end
+  pcall(OM.HoldWindow, ADDON, true)
+  WorldMapFrame:ClearAllPoints()
+  WorldMapFrame:SetPoint("CENTER", UIParent, "CENTER", 0, -20)
+
+  C_Timer.After(0.8, function()
+    if not running or omState ~= st then return end
+    if not (OM.IsStitched and OM.IsStitched()) then
+      omFinish("OpenMap zeigt gerade nicht seine nahtlose Karte – Weltkarte einmal öffnen und OpenMap einschalten.")
+      return
+    end
+    local u0, v0, z0 = OM.GetView()
+    st.view = { u0, v0, z0 }
+    local l, t, w, h = scRect()
+    if not l or w < 200 or h < 150 or t - B - 1 < 0 or l < 2 then omFinish("Das Kartenfenster passt nicht auf den Bildschirm.") return end
+    st.l, st.t, st.w, st.h = l, t, w, h
+
+    -- Seitenverhältnis der Welt aus einer Zone (ihr Kartenbild hat das echte Seitenverhältnis)
+    local ratio
+    for _, id in ipairs({ mapID, unpack(zones) }) do
+      local a0, b0, a1, b1 = omZoneRect(OM, id)
+      local layers = safe(C_Map.GetMapArtLayers, id)
+      local layer = layers and layers[1]
+      if a0 and layer and layer.layerHeight > 0 then
+        ratio = (layer.layerWidth / layer.layerHeight) * math.abs(b1 - b0) / math.abs(a1 - a0)
+        st.zoneW = math.abs(a1 - a0)
+        break
+      end
+    end
+    if not ratio then omFinish("OpenMap kennt diese Zone nicht.") return end
+    st.ratio = ratio
+    ns.Records.SetOMRatio(ratio)
+
+    -- Bereich: der Kontinent (sonst alle seine Zonen zusammen)
+    local cu0, cv0, cu1, cv1 = omZoneRect(OM, cont)
+    if not cu0 then
+      for _, id in ipairs(zones) do
+        local a0, b0, a1, b1 = omZoneRect(OM, id)
+        if a0 then
+          cu0 = min(cu0 or 9, a0, a1); cu1 = max(cu1 or -9, a0, a1)
+          cv0 = min(cv0 or 9, b0, b1); cv1 = max(cv1 or -9, b0, b1)
+        end
+      end
+    end
+    if not cu0 then omFinish("Kein Kontinent gefunden.") return end
+    if cu0 > cu1 then cu0, cu1 = cu1, cu0 end
+    if cv0 > cv1 then cv0, cv1 = cv1, cv0 end
+    for _, id in ipairs(zones) do
+      local a0, b0, a1, b1 = omZoneRect(OM, id)
+      if a0 then ns.Records.SetOMZone(id, a0, b0, a1, b1) end
+    end
+    ns.Records.SetOMZone(cont, cu0, cv0, cu1, cv1)
+
+    -- Zoom: eine Zone füllt etwa eine Kachel; höchstens 48 Kacheln
+    local fit = min(w, h * ratio)
+    local zoom = w / (st.zoneW * 1.1 * fit)
+    local function grid(z)
+      local eu, ev = w / (z * fit), h / (z * fit) * ratio
+      return math.max(1, ceil((cu1 - cu0) / (eu * 0.96))), math.max(1, ceil((cv1 - cv0) / (ev * 0.96))), eu, ev
+    end
+    local nx, ny, eu, ev = grid(zoom)
+    if nx * ny > 48 then zoom = zoom / math.sqrt(nx * ny / 48) nx, ny, eu, ev = grid(zoom) end
+    st.zoom = zoom
+
+    -- Plätze je Kontinent fest vergeben, damit eine neue Aufnahme die alte ersetzt
+    local S = AscandirXEW_Settings
+    S.omSlots = S.omSlots or {}
+    S.omNext = S.omNext or 1
+    local need = nx * ny
+    local base = S.omSlots[cont]
+    if not base or base.n < need then
+      if S.omNext + need - 1 > 250 then S.omNext = 1 end
+      base = { first = S.omNext, n = need }
+      S.omSlots[cont] = base
+      S.omNext = S.omNext + need
+    end
+
+    local tiles = {}
+    local stepU = nx > 1 and ((cu1 - cu0) - eu) / (nx - 1) or 0
+    local stepV = ny > 1 and ((cv1 - cv0) - ev) / (ny - 1) or 0
+    for j = 0, ny - 1 do
+      for i = 0, nx - 1 do
+        local cu = nx > 1 and (cu0 + eu / 2 + i * stepU) or (cu0 + cu1) / 2
+        local cv = ny > 1 and (cv0 + ev / 2 + j * stepV) or (cv0 + cv1) / 2
+        tiles[#tiles + 1] = { u = cu, v = cv, slot = base.first + #tiles }
+      end
+    end
+
+    -- dunkle Fläche über dem Kartenbereich (HDR), eigenen Pfeil der Karte ausblenden
+    if not omDim then
+      omDim = CreateFrame("Frame", nil, nil)
+      omDim:SetFrameStrata("FULLSCREEN_DIALOG")
+      omDim:SetIgnoreParentScale(true)
+      omDim:EnableMouse(false)
+      omDim.t = omDim:CreateTexture(nil, "OVERLAY")
+      omDim.t:SetAllPoints()
+      omDim.t:SetColorTexture(0, 0, 0, 1 - MAP_DIM)
+    end
+    local u = unit()
+    omDim:ClearAllPoints()
+    omDim:SetPoint("TOPLEFT", nil, "TOPLEFT", l * u, -t * u)
+    omDim:SetSize(w * u, h * u)
+    omDim:Show()
+    if WorldMapFrame.EnumeratePinsByTemplate then
+      for pin in WorldMapFrame:EnumeratePinsByTemplate("GroupMembersPinTemplate") do
+        st.pins[pin] = pin:GetAlpha()
+        pin:SetAlpha(0)
+      end
+    end
+
+    local secs = math.ceil(#tiles * 1.8)
+    print(("|cffd4af37Xeneon Edge:|r Übertrage OpenMap-Karte: %d Kacheln (ca. %d Sekunden) …"):format(#tiles, secs))
+    local runId = {}
+    Capture.runId = runId
+    C_Timer.After(#tiles * 5 + 15, function()
+      if running and Capture.runId == runId then omFinish("OpenMap-Übertragung abgebrochen (Zeitüberschreitung).") end
+    end)
+    omShoot(tiles, 1)
+  end)
+end
+
 function Capture.IsRunning() return running end
-function Capture.Stop() if running then finish("Bildübertragung abgebrochen.") end end
+function Capture.Stop() if running then omRestore() finish("Bildübertragung abgebrochen.") end end

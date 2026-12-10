@@ -68,7 +68,7 @@ local function region(kind, parent)
   function r:SetDrawLayer() end
   function r:SetSnapToPixelGrid() end
   function r:SetTexelSnappingBias() end
-  function r:SetFrameStrata() end
+  function r:SetFrameStrata(st) self.strata = st end
   function r:SetFrameLevel() end
   function r:SetIgnoreParentScale() end
   function r:SetIgnoreParentAlpha() end

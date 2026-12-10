@@ -4,7 +4,7 @@ local ADDON, ns = ...
 local Collect, Json, Pixel, Capture, Records = ns.Collect, ns.Json, ns.Pixel, ns.Capture, ns.Records
 local safe = ns.safe
 
-local VERSION = "3.6.2"
+local VERSION = "3.7.0"
 local PREFIX = "|cffd4af37Xeneon Edge:|r "
 local function say(msg) print(PREFIX .. msg) end
 ns.say = say
@@ -126,6 +126,16 @@ local function captureContinent()
   Capture.Run(cells)
 end
 ns.CaptureContinent = captureContinent
+
+-- OpenMaps nahtlose Karte des aktuellen Kontinents kachelweise übertragen
+local function captureOpenMap()
+  if not Capture.OpenMapReady() then say("OpenMap ist nicht geladen.") return end
+  local here = safe(C_Map.GetBestMapForUnit, "player")
+  local cont = here and Records.ContinentOf(here)
+  if not cont then say("Hier gibt es keinen Kontinent (z. B. in Instanzen).") return end
+  Capture.RunOpenMap(here, cont, Records.ZonesOf(cont))
+end
+ns.CaptureOpenMap = captureOpenMap
 
 ------------------------------------------------------------------------
 -- Charakterbild (8 Blickwinkel) fürs Widget
@@ -272,6 +282,8 @@ SlashCmdList.ASCANDIRXEW = function(msg)
     ns.Settings.Open()
   elseif msg == "karte" or msg == "map" then
     captureMap()
+  elseif msg == "openmap" or msg == "om" then
+    captureOpenMap()
   elseif msg == "kontinent" or msg == "welt" then
     captureContinent()
   elseif msg == "stopp" or msg == "stop" then
@@ -304,6 +316,7 @@ SlashCmdList.ASCANDIRXEW = function(msg)
     print("  |cffffd100/xew|r  - Einstellungen öffnen")
     print("  |cffffd100/xew karte|r  - Karte der aktuellen Zone ans Widget übertragen")
     print("  |cffffd100/xew kontinent|r  - alle Zonen des Kontinents übertragen (nahtlose Karte)")
+    print("  |cffffd100/xew openmap|r  - OpenMaps Karte des Kontinents übertragen (Karten-Stil \"OpenMap\")")
     print("  |cffffd100/xew stopp|r  - laufende Bildübertragung abbrechen")
     print("  |cffffd100/xew bild|r  - Charakterbild fürs Widget aufnehmen")
     print("  |cffffd100/xew autokarte|r  - neue Zonen automatisch übertragen: " .. onOff(AscandirXEW_Settings.autoMaps))

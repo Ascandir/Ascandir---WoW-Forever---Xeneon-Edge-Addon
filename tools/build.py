@@ -114,7 +114,8 @@ def scope_css(css, scope):
 COMBINED_HEAD_PROPS = """  <meta name="x-icue-property" content="anzeige" data-label="'Anzeige'" data-type="combobox" data-default="'Charakter'" data-values="['Charakter', 'Taschen', 'Karte', 'Damage-Meter', 'Quests']" />
   <meta name="x-icue-property" content="charModus" data-label="'Charakter'" data-type="combobox" data-default="'Mit Charakterbild'" data-values="['Mit Charakterbild', 'Ohne Charakterbild', 'Nur Werte']" />
   <meta name="x-icue-property" content="autoRotate" data-label="tr('Rotate character')" data-type="switch" data-default="true" />
-  <meta name="x-icue-property" content="kartenStil" data-label="'Karte'" data-type="combobox" data-default="'Nahtlos (OpenMap-Stil)'" data-values="['Nahtlos (OpenMap-Stil)', 'Einzelne Zone']" />"""
+  <meta name="x-icue-property" content="navLeiste" data-label="'Ansicht-Buttons unten'" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="kartenStil" data-label="'Karte'" data-type="combobox" data-default="'OpenMap-Karte'" data-values="['OpenMap-Karte', 'Nahtlos (WoW-Karten)', 'Einzelne Zone']" />"""
 
 def build_combined():
     src = os.path.join(W, "wow")
@@ -148,9 +149,9 @@ def build_combined():
     shutil.copy(os.path.join(src, "icon.svg"), os.path.join(out, "resources", "icon.svg"))
     preview(os.path.join(out, "resources", "preview.png"), "Forever")
     html = HEAD.format(title=meta["title"], css="\n".join('  <link rel="stylesheet" href="%s" />' % c for c in css),
-                       props=COMBINED_HEAD_PROPS, names='"anzeige", "charModus", "kartenStil", "uiScale", "autoRotate"',
+                       props=COMBINED_HEAD_PROPS, names='"anzeige", "navLeiste", "charModus", "kartenStil", "uiScale", "autoRotate"',
                        scripts="\n".join('  <script src="%s"></script>' % x for x in scripts))
-    html = html.replace('"properties": ["uiScale", "anzeige", "charModus", "kartenStil", "uiScale", "autoRotate"]', '"properties": ["anzeige", "charModus", "kartenStil", "uiScale", "autoRotate"]')
+    html = html.replace('"properties": ["uiScale", "anzeige", "navLeiste", "charModus", "kartenStil", "uiScale", "autoRotate"]', '"properties": ["anzeige", "navLeiste", "charModus", "kartenStil", "uiScale", "autoRotate"]')
     html = html.replace('[{ "title"', '[{ "title"')
     open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(html)
     manifest = {

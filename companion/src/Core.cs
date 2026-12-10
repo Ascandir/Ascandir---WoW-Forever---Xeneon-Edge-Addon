@@ -55,7 +55,10 @@ namespace Ascandir.XeneonEdge
         public Dictionary<int, int[]> Skills = new Dictionary<int, int[]>();   // Position -> [Rang, Max, Bonus]
         public long[][] Quests = new long[36][];
         public Dictionary<int, int[]> Bounds = new Dictionary<int, int[]>();   // Karte -> [Kontinent, ax, ay, bx, by] (Weltkoordinaten)
-        public bool BoundsDirty;                                 // Platz -> [ID, Flags, (erreicht, benötigt, erledigt) x 15]
+        public bool BoundsDirty;
+        public double OmRatio;                                                     // OpenMap: Breite/Höhe der Welt
+        public Dictionary<int, double[]> OmTiles = new Dictionary<int, double[]>(); // Kachel -> [u0, v0, u1, v1]
+        public Dictionary<int, double[]> OmZones = new Dictionary<int, double[]>(); // Karte -> [u0, v0, u1, v1]                                 // Platz -> [ID, Flags, (erreicht, benötigt, erledigt) x 15]
         public long Version;
 
         public GameState()
@@ -147,9 +150,52 @@ namespace Ascandir.XeneonEdge
             catch (Exception e) { Log("Kartengrenzen nicht lesbar: " + e.Message); }
         }
 
+        string OmFile { get { return Path.Combine(MapDir, "openmap.json"); } }
+
+        static Dictionary<string, object> OmDict(Dictionary<int, double[]> src)
+        {
+            var d = new Dictionary<string, object>();
+            foreach (var kv in src)
+            {
+                bool ok = true;
+                foreach (var v in kv.Value) if (double.IsNaN(v)) ok = false;
+                if (ok) d[kv.Key.ToString()] = kv.Value;
+            }
+            return d;
+        }
+
+        void LoadOm()
+        {
+            try
+            {
+                if (!File.Exists(OmFile)) return;
+                var d = Json.Parse(File.ReadAllText(OmFile)) as Dictionary<string, object>;
+                if (d == null) return;
+                lock (State)
+                {
+                    if (d.ContainsKey("ratio")) State.OmRatio = Convert.ToDouble(d["ratio"], System.Globalization.CultureInfo.InvariantCulture);
+                    foreach (var part in new[] { "tiles", "zones" })
+                    {
+                        var m = d.ContainsKey(part) ? d[part] as Dictionary<string, object> : null;
+                        if (m == null) continue;
+                        var dst = part == "tiles" ? State.OmTiles : State.OmZones;
+                        foreach (var kv in m)
+                        {
+                            int id; var arr = kv.Value as object[];
+                            if (!int.TryParse(kv.Key, out id) || arr == null || arr.Length != 4) continue;
+                            var a = new double[4];
+                            for (int i = 0; i < 4; i++) a[i] = Convert.ToDouble(arr[i], System.Globalization.CultureInfo.InvariantCulture);
+                            dst[id] = a;
+                        }
+                    }
+                }
+            }
+            catch (Exception e) { Log("OpenMap-Daten nicht lesbar: " + e.Message); }
+        }
+
         void SaveBoundsIfDirty()
         {
-            string json = null;
+            string json = null, omJson = null;
             lock (State)
             {
                 if (!State.BoundsDirty || (DateTime.UtcNow - boundsSaved).TotalSeconds < 5) return;
@@ -163,14 +209,20 @@ namespace Ascandir.XeneonEdge
                     if (complete) d[kv.Key.ToString()] = kv.Value;
                 }
                 json = Json.Serialize(d);
+                var om = new Dictionary<string, object>();
+                om["ratio"] = State.OmRatio;
+                om["tiles"] = OmDict(State.OmTiles);
+                om["zones"] = OmDict(State.OmZones);
+                omJson = Json.Serialize(om);
             }
-            try { File.WriteAllText(BoundsFile, json); } catch { }
+            try { File.WriteAllText(BoundsFile, json); File.WriteAllText(OmFile, omJson); } catch { }
         }
 
         public void Start()
         {
             running = true;
             LoadBounds();
+            LoadOm();
             worker = new Thread(Loop) { IsBackground = true, Name = "XEW-Worker", Priority = ThreadPriority.BelowNormal };
             worker.Start();
             Log("Begleit-App gestartet");
@@ -588,6 +640,26 @@ namespace Ascandir.XeneonEdge
                         if (b[0] == r.Extra && b[1 + r.Sub] == coord) return false;
                         b[0] = r.Extra; b[1 + r.Sub] = coord;
                         s.BoundsDirty = true;
+                        return true;
+                    }
+                case 10: // OpenMap-Kachel (Platz 0 = Seitenverhältnis der Welt)
+                case 11: // OpenMap-Zone
+                    {
+                        if (r.Sub > 3) return false;
+                        if (r.Kind == 10 && r.Slot == 0)
+                        {
+                            double ratio = r.Value / 1e6;
+                            if (Math.Abs(s.OmRatio - ratio) < 1e-9) return false;
+                            s.OmRatio = ratio; s.BoundsDirty = true; return true;
+                        }
+                        double v = r.Value / 2e9 - 0.5;
+                        int key = r.Kind == 10 ? r.Slot : r.Extra;
+                        if (key <= 0) return false;
+                        var dict = r.Kind == 10 ? s.OmTiles : s.OmZones;
+                        double[] a;
+                        if (!dict.TryGetValue(key, out a)) { a = new[] { double.NaN, double.NaN, double.NaN, double.NaN }; dict[key] = a; }
+                        if (a[r.Sub] == v) return false;
+                        a[r.Sub] = v; s.BoundsDirty = true;
                         return true;
                     }
                 case 5: // Rasse/Klasse/Geschlecht
