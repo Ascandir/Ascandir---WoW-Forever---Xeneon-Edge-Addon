@@ -6,7 +6,12 @@
   var params = new URLSearchParams(location.search);
   var current = null, viewApply = null;
 
-  function pick() { return params.get("view") || String(XEW.setting("view", "char")); }
+  // Anzeige-Namen aus der iCUE-Einstellung -> interne Ansicht
+  var NAMES = { "Charakter": "char", "Taschen": "bags", "Karte": "map", "Damage-Meter": "damage", "Quests": "quests" };
+  function pick() {
+    var v = params.get("view") || String(XEW.setting("view", "Charakter"));
+    return NAMES[v] || v;
+  }
 
   function load(v) {
     if (!window.XEWViews[v]) v = "char";

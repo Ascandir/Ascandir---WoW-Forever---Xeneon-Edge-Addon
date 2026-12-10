@@ -111,7 +111,7 @@ def scope_css(css, scope):
         out.append(", ".join(sels) + " {" + m.group(2) + "}")
     return "\n".join(out) + "\n"
 
-COMBINED_HEAD_PROPS = """  <meta name="x-icue-property" content="view" data-label="tr('View')" data-type="combobox" data-default="'char'" data-values="[{'key':'char','value':tr('Character')},{'key':'bags','value':tr('Bags')},{'key':'map','value':tr('Map')},{'key':'damage','value':tr('Damage meter')},{'key':'quests','value':tr('Quests')}]" />
+COMBINED_HEAD_PROPS = """  <meta name="x-icue-property" content="view" data-label="'Anzeige'" data-type="combobox" data-default="'Charakter'" data-values="['Charakter', 'Taschen', 'Karte', 'Damage-Meter', 'Quests']" />
   <meta name="x-icue-property" content="autoRotate" data-label="tr('Rotate character')" data-type="switch" data-default="true" />"""
 
 def build_combined():
