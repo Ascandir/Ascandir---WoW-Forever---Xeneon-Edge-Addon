@@ -17,6 +17,9 @@ local LOAD_DELAY = 0.6  -- Zeit zum Laden der Texturen
 local HOLD_TIME = 0.7   -- so lange bleibt eine Seite für die Aufnahme stehen
 
 local ID_MAP = 0xE0000000
+-- Karten werden für die Aufnahme abgedunkelt gezeichnet, damit HDR (das die Aufnahme oft stark aufhellt)
+-- keine hellen Stellen auf Weiß abschneidet. Die Begleit-App hellt sie danach wieder auf.
+local MAP_DIM = 0.4
 local ID_PORTRAIT = 0xF1000000
 local ID_TALENTBG = 0xF2000000
 
@@ -163,6 +166,7 @@ local function drawMap(cell, x, y)
     local row = floor((i - 1) / cols)
     local t = getTexture(clip)
     t:SetTexture(file)
+    t:SetVertexColor(MAP_DIM, MAP_DIM, MAP_DIM, 1)
     t:SetPoint("TOPLEFT", clip, "TOPLEFT", col * layer.tileWidth * s * u, -row * layer.tileHeight * s * u)
     t:SetSize(layer.tileWidth * s * u, layer.tileHeight * s * u)
   end
@@ -184,6 +188,7 @@ local function drawMap(cell, x, y)
             if file then
               local t = getTexture(clip)
               t:SetTexture(file)
+              t:SetVertexColor(MAP_DIM, MAP_DIM, MAP_DIM, 1)
               t:SetDrawLayer("ARTWORK", 1)
               t:SetTexCoord(0, tw / fileW, 0, th / fileH)
               t:SetPoint("TOPLEFT", clip, "TOPLEFT",

@@ -43,6 +43,7 @@ def render(w=PHYS_W, h=PHYS_H):
         elif r.tex:
             t = int(r.tex) if not isinstance(r.tex, str) else sum(map(ord, r.tex))
             col = (60 + t % 150, 90 + (t // 7) % 120, 50 + (t // 13) % 100)
+            if r.vc: col = tuple(int(round(col[i] * r.vc[i + 1])) for i in range(3))
         else: continue
         if px >= w or py >= h: continue
         if pw > 0 and ph > 0: d.rectangle([px, py, px + pw - 1, py + ph - 1], fill=col)
@@ -148,16 +149,14 @@ try:
     print("App:", line.strip().replace("\n", " | "))
     assert "FRAMES" in line and "SNAPSHOT True" in line and "map-1431" in line, line
     got = Image.open(os.path.join(DATA, "karten", "map-1431.png")).convert("RGB")
-    ref = orig_page.convert("RGB")
+    ref = orig_page.convert("RGB").point(lambda v: min(255, round(v / 0.4)))
     # Kartenbild mit dem Original vergleichen: Farben müssen trotz HDR zurückgerechnet sein
     from PIL import ImageChops, ImageStat
     ref_crop = ref.crop((8, 12, 8 + got.size[0], 12 + got.size[1]))
     err = ImageStat.Stat(ImageChops.difference(got, ref_crop)).mean
     raw = ImageStat.Stat(ImageChops.difference(page.convert("RGB").crop((8, 12, 8 + got.size[0], 12 + got.size[1])), ref_crop)).mean
     print("Kartenfarben: Abweichung ohne Korrektur %s, mit Korrektur %s" % ([round(v) for v in raw], [round(v) for v in err]))
-    # helle Kartenfarben sind durch das HDR-Abschneiden verloren; dunkle bis mittlere müssen stimmen
-    dark = [abs(a - b) for a, b in zip(got.getpixel((5, 5)), ref_crop.getpixel((5, 5)))]
-    print("dunkler Kartenbereich, Abweichung:", dark, "Original", ref_crop.getpixel((5, 5)))
+    assert max(err) < 6, err   # dank Abdunklung schneidet HDR nichts mehr ab
     live = json.loads(urllib.request.urlopen("http://localhost:47800/live").read())
     assert live["ident"] == {"race": 1, "class": 1, "sex": 2}, live["ident"]
     assert live["equip"]["5"]["id"] == 10005 and live["equip"]["16"]["id"] == 10016 and live["equip"]["2"] is None

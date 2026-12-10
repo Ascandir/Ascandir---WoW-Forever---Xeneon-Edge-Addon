@@ -40,9 +40,9 @@ local function region(kind, parent)
   function r:SetParent(p) self.parent = p end
   function r:GetEffectiveScale() return 1 end
   function r:SetColorTexture(cr, cg, cb, ca) self.color = { cr, cg, cb } self.tex = nil end
-  function r:SetTexture(t) self.tex = t self.color = nil end
+  function r:SetTexture(t) self.tex = t self.color = nil self.vc = nil end
   function r:SetTexCoord() end
-  function r:SetVertexColor() end
+  function r:SetVertexColor(cr, cg, cb) self.vc = { cr, cg, cb } end
   function r:SetDrawLayer() end
   function r:SetSnapToPixelGrid() end
   function r:SetTexelSnappingBias() end

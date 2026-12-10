@@ -20,6 +20,7 @@ namespace Ascandir.XeneonEdge
         public const int Width = 8 * Row + 16;      // reicht bis Blockgröße 8
         public const int Height = 8 * Rows + 2;
         public const long IdMap = 0xE0000000L, IdPortrait = 0xF1000000L, IdTalentBg = 0xF2000000L;
+        public const double MapDim = 0.4;   // so dunkel zeichnet das Addon Karten für die Aufnahme
 
         public class Record { public int Kind, Sub, Slot, Extra; public long Value; }
         public class Frame { public LiveCore Core; public List<Record> Records = new List<Record>(); public Calibration Cal; }
@@ -193,6 +194,17 @@ namespace Ascandir.XeneonEdge
             const int codeBlocks = 13;
             int stripW = codeBlocks * bs;
             var lut = cal != null ? cal.Lut() : null;
+            // Karten: HDR-Aufnahme über den Graukeil auf SDR zurückrechnen und die Abdunklung aufheben
+            byte[][] mapLut = new byte[3][];
+            for (int ch = 0; ch < 3; ch++)
+            {
+                mapLut[ch] = new byte[256];
+                for (int v = 0; v < 256; v++)
+                {
+                    double sdr = lut != null ? lut[ch][v] : v;
+                    mapLut[ch][v] = (byte)Math.Min(255, Math.Round(sdr / MapDim));
+                }
+            }
             for (int y = 1; y + bs <= H; y++)
             {
                 for (int x = 1; x + stripW <= W; x++)
@@ -224,7 +236,8 @@ namespace Ascandir.XeneonEdge
                     var name = NameForId(id);
                     using (var crop = page.Clone(new Rectangle(x, top, w, h), PixelFormat.Format32bppArgb))
                     {
-                        if (lut != null) ApplyLut(crop, lut);
+                        if (name.StartsWith("map-")) ApplyLut(crop, mapLut);
+                        else if (lut != null) ApplyLut(crop, lut);
                         var file = Path.Combine(outDir, name + ".png");
                         var tmp = file + ".tmp";
                         crop.Save(tmp, ImageFormat.Png);
